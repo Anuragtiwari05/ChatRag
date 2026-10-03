@@ -1,23 +1,16 @@
 # run.py
-from app.pdf_reader import read_pdf
-from app.chunker import chunk_pages
+from app.answerer import answer_question
 
-pages = read_pdf("data/sample.pdf")
-chunks = chunk_pages(pages)
+questions = [
+    "what are the passing marks",
+    "what is the capital of France",
+    "what is taught in the artificial intelligence course",
+]
 
-print("Pages:", len(pages))
-print("Chunks:", len(chunks))
-
-print("\n---- Chunk 0 ----")
-print("Page:", chunks[0]["page"])
-print(chunks[0]["text"][:300])
-
-print("\n---- Chunk 1 ----")
-print("Page:", chunks[1]["page"])
-print(chunks[1]["text"][:300])
-
-print("\n---- End of chunk 0 ----")
-print(chunks[0]["text"][-300:])     # last 300 characters
-
-print("\n---- Start of chunk 1 ----")
-print(chunks[1]["text"][:300])      # first 300 characters
+for q in questions:
+    result = answer_question(q)
+    print("=" * 60)
+    print("Q:", q)
+    print("A:", result["answer"])
+    print("Sources:", result["sources"])
+    print()

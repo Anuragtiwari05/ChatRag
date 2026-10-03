@@ -21,7 +21,7 @@ if not GEMINI_API_KEY:
 
 # Two different models, because they do two different jobs.
 EMBEDDING_MODEL = "gemini-embedding-001"   # turns text into numbers, used for searching
-CHAT_MODEL = "gemini-2.5-flash"            # writes the final answer in English
+CHAT_MODEL = "gemini-3.8-flash"            # writes the final answer in English
 
 # ---- Tuning knobs. These change answer quality. ----
 
