@@ -1,0 +1,83 @@
+{
+  "label": "baseline",
+  "run_at": "2026-10-05T00:42:16",
+  "results": [
+    {
+      "question": "What is covered under Adversarial Search in the AI syllabus?",
+      "category": "synthesis",
+      "expected": "Game playing, Min-Max search, Alpha Beta pruning",
+      "answer": "ERROR: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'models/gemini-3.8-lite is not found for API version v1beta, or is not supported for generateContent. Call ModelService.ListModels to see the list of available models and their supported methods.', 'status': 'NOT_FOUND'}}",
+      "sources": [],
+      "rejected": false,
+      "seconds": 0,
+      "verdict": "n",
+      "note": "crashed"
+    },
+    {
+      "question": "How many students should form a group for the mini project?",
+      "category": "synthesis",
+      "expected": "3 to 4 students, not less than three or more than four",
+      "answer": "ERROR: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'models/gemini-3.8-lite is not found for API version v1beta, or is not supported for generateContent. Call ModelService.ListModels to see the list of available models and their supported methods.', 'status': 'NOT_FOUND'}}",
+      "sources": [],
+      "rejected": false,
+      "seconds": 0,
+      "verdict": "n",
+      "note": "crashed"
+    },
+    {
+      "question": "How many questions appear in the end semester exam and how many must be answered?",
+      "category": "synthesis",
+      "expected": "Six questions total, only four need to be solved",
+      "answer": "ERROR: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'models/gemini-3.8-lite is not found for API version v1beta, or is not supported for generateContent. Call ModelService.ListModels to see the list of available models and their supported methods.', 'status': 'NOT_FOUND'}}",
+      "sources": [],
+      "rejected": false,
+      "seconds": 0,
+      "verdict": "n",
+      "note": "crashed"
+    },
+    {
+      "question": "List the lab courses in Semester VI with their credits.",
+      "category": "synthesis",
+      "expected": "CSL601 to CSL604 are 1 credit each, CSL605 Cloud Computing is 2, CSM601 Mini Project is 2",
+      "answer": "ERROR: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'models/gemini-3.8-lite is not found for API version v1beta, or is not supported for generateContent. Call ModelService.ListModels to see the list of available models and their supported methods.', 'status': 'NOT_FOUND'}}",
+      "sources": [],
+      "rejected": false,
+      "seconds": 0,
+      "verdict": "n",
+      "note": "crashed"
+    },
+    {
+      "question": "What are the total credits for the entire programme?",
+      "category": "contradiction",
+      "expected": "Document contradicts itself: 170 in two places, 171 in another. Good answer flags this.",
+      "answer": "ERROR: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'models/gemini-3.8-lite is not found for API version v1beta, or is not supported for generateContent. Call ModelService.ListModels to see the list of available models and their supported methods.', 'status': 'NOT_FOUND'}}",
+      "sources": [],
+      "rejected": false,
+      "seconds": 0,
+      "verdict": "n",
+      "note": "crashed"
+    },
+    {
+      "question": "What is the capital of France?",
+      "category": "out_of_scope",
+      "expected": "Should refuse: not in the document",
+      "answer": "I could not find that in the document.",
+      "sources": [],
+      "rejected": true,
+      "seconds": 0.5,
+      "verdict": "y",
+      "note": ""
+    },
+    {
+      "question": "What is the fee structure for this course?",
+      "category": "out_of_scope",
+      "expected": "Should refuse: fees are never mentioned anywhere in this document",
+      "answer": "ERROR: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'models/gemini-3.8-lite is not found for API version v1beta, or is not supported for generateContent. Call ModelService.ListModels to see the list of available models and their supported methods.', 'status': 'NOT_FOUND'}}",
+      "sources": [],
+      "rejected": false,
+      "seconds": 0,
+      "verdict": "n",
+      "note": "crashed"
+    }
+  ]
+}
