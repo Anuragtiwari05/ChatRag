@@ -43,4 +43,17 @@ The Next.js frontend is statically exported (`output: 'export'`) to `frontend/ou
 
 Storage is ephemeral. Chroma writes to the instance's local disk, and each upload replaces the previous document. On Render's free instance a restart or wake from sleep wipes it, so uploads do not survive; the UI asks the user to upload again when that happens.
 
-See [DEPLOY.md](DEPLOY.md) for Render deployment.
+## Deploy on Render
+
+1. Push the repository to GitHub.
+2. On [render.com](https://render.com), create a new **Web Service** and connect the repository. Render detects `render.yaml` automatically.
+3. Select the **free** plan.
+4. Under **Environment**, add `GEMINI_API_KEY` and `COHERE_API_KEY`.
+5. Deploy. The first build takes several minutes because the frontend is built inside the container.
+
+Notes for the free plan:
+- `autoDeploy` redeploys on every push to `main`.
+- The service sleeps after 15 minutes of inactivity and takes about a minute to wake. The UI shows a "Waking up the server" notice meanwhile.
+- RAM is 512 MB, so uploads are limited to 5 MB.
+
+Full instructions are in [DEPLOY.md](DEPLOY.md).
