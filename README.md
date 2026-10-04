@@ -8,7 +8,7 @@ Upload a PDF, ask questions, get answers with page citations. The pipeline is: r
 | --- | --- | --- |
 | `GEMINI_API_KEY` | yes | Google Gemini key, used for embeddings and answers |
 | `COHERE_API_KEY` | yes | Cohere key, used for reranking |
-| `PORT` | no | Port the server listens on. Defaults to `8000`. Koyeb sets this at runtime |
+| `PORT` | no | Port the server listens on. Defaults to `8000`. Render sets this at runtime |
 
 For local development copy `.env.example` to `.env` and fill in the two keys.
 
@@ -41,6 +41,6 @@ To test the production setup locally, run `npm run build` in `frontend/` and sta
 
 The Next.js frontend is statically exported (`output: 'export'`) to `frontend/out`. FastAPI serves those files at `/` and the JSON API under `/api`, so the whole app runs from one container on one origin, with no CORS setup. A multi-stage Dockerfile builds the frontend with Node, then copies only the static output into a slim Python image.
 
-Storage is ephemeral. Chroma writes to the instance's local disk, and each upload replaces the previous document. On Koyeb's free instance a restart or redeploy wipes it, so uploads do not survive; the UI asks the user to upload again when that happens.
+Storage is ephemeral. Chroma writes to the instance's local disk, and each upload replaces the previous document. On Render's free instance a restart or wake from sleep wipes it, so uploads do not survive; the UI asks the user to upload again when that happens.
 
-See [DEPLOY.md](DEPLOY.md) for Koyeb deployment.
+See [DEPLOY.md](DEPLOY.md) for Render deployment.

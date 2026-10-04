@@ -4,12 +4,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ApiError,
   askQuestion,
+  checkHealth,
   getStatus,
   uploadPdf,
   type AskResponse,
 } from '../lib/api';
 
-const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_BYTES = 5 * 1024 * 1024;
+const WAKE_NOTICE_DELAY_MS = 3000;
 
 interface DocInfo {
   filename?: string;
@@ -32,6 +34,7 @@ function Spinner({ className = '' }: { className?: string }) {
 }
 
 export default function Home() {
+  const [waking, setWaking] = useState(false);
   const [doc, setDoc] = useState<DocInfo | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -44,15 +47,34 @@ export default function Home() {
 
   const fileInput = useRef<HTMLInputElement>(null);
 
-  // A document may still be loaded from an earlier visit.
+  // Wake the server first (free tier sleeps), then check for a loaded document.
   useEffect(() => {
-    getStatus()
-      .then((s) => {
-        if (s.has_document) setDoc({ chunks: s.chunk_count });
-      })
-      .catch(() => {
+    let cancelled = false;
+    const notice = setTimeout(() => {
+      if (!cancelled) setWaking(true);
+    }, WAKE_NOTICE_DELAY_MS);
+
+    (async () => {
+      try {
+        await checkHealth();
+      } catch {
+        /* Expected while waking; fall through and try status anyway. */
+      }
+      clearTimeout(notice);
+      if (cancelled) return;
+      setWaking(false);
+      try {
+        const s = await getStatus();
+        if (!cancelled && s.has_document) setDoc({ chunks: s.chunk_count });
+      } catch {
         /* Not fatal: the user can still upload. */
-      });
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      clearTimeout(notice);
+    };
   }, []);
 
   const handleFile = useCallback(async (file: File | undefined) => {
@@ -64,7 +86,7 @@ export default function Home() {
       return;
     }
     if (file.size > MAX_BYTES) {
-      setUploadError('That file is too large. The limit is 10 MB.');
+      setUploadError('That file is too large. The limit is 5 MB.');
       return;
     }
 
@@ -112,6 +134,16 @@ export default function Home() {
           Upload a PDF and ask questions. Answers cite the pages they came from.
         </p>
       </header>
+
+      {waking && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-4 py-3 text-sm text-neutral-600 shadow-card"
+        >
+          <Spinner className="h-4 w-4 shrink-0" />
+          Waking up the server, this takes up to a minute on the free tier.
+        </div>
+      )}
 
       {/* Box one: upload */}
       <section className="rounded-xl border border-neutral-200 bg-white p-4 shadow-card sm:p-6">
@@ -178,7 +210,7 @@ export default function Home() {
               <p className="text-sm font-medium text-neutral-900">
                 Drop a PDF here, or click to browse
               </p>
-              <p className="mt-1 text-xs text-neutral-500">One file, up to 10 MB</p>
+              <p className="mt-1 text-xs text-neutral-500">One file, up to 5 MB</p>
             </div>
           )}
         </div>

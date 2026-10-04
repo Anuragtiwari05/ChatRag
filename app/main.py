@@ -18,8 +18,9 @@ from app.store import get_collection, store_chunks
 
 logger = logging.getLogger("uvicorn.error")
 
-MAX_UPLOAD_BYTES = 10 * 1024 * 1024   # 10 MB, the free instance has little memory
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024    # 5 MB, the free instance has 512 MB of RAM
 READ_BLOCK = 1024 * 1024
+EMBED_BATCH = 50   # chunks embedded and stored at a time, so vectors never pile up in memory
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend" / "out"
 
@@ -58,27 +59,38 @@ def upload(file: UploadFile = File(...)):
                 if size > MAX_UPLOAD_BYTES:
                     raise HTTPException(
                         status_code=413,
-                        detail="File is too large. The limit is 10 MB.",
+                        detail="File is too large. The limit is 5 MB.",
                     )
                 tmp.write(block)
 
         pages = read_pdf(tmp_path)
+        page_count = len(pages)
         chunks = chunk_pages(pages)
+        del pages
         if not chunks:
             raise HTTPException(
                 status_code=400,
                 detail="No readable text found in this PDF. Scanned documents are not supported.",
             )
-        chunks = embed_chunks(chunks)
 
+        # Embed and store one batch at a time, then drop its vectors.
         clear_collection()
-        count = store_chunks(chunks)
+        count = 0
+        try:
+            for i in range(0, len(chunks), EMBED_BATCH):
+                batch = embed_chunks(chunks[i:i + EMBED_BATCH])
+                count = store_chunks(batch)
+                for c in batch:
+                    c.pop("vector", None)
+        except Exception:
+            clear_collection()   # never leave half a document behind
+            raise
 
         return {
             "filename": filename,
-            "pages": len(pages),
+            "pages": page_count,
             "chunks": count,
-            "message": f"Processed {filename}: {len(pages)} pages, {count} chunks.",
+            "message": f"Processed {filename}: {page_count} pages, {count} chunks.",
         }
     except HTTPException:
         raise

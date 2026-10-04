@@ -34,16 +34,30 @@ export class ApiError extends Error {
 const NETWORK_MESSAGE =
   'Could not reach the server. Check your connection and try again.';
 
+const REQUEST_TIMEOUT_MS = 90_000;
+
+const STARTING_MESSAGE =
+  'The server is still starting up. Please wait a moment and try again.';
+
 async function request<T>(
   path: string,
   init: RequestInit,
   messages: Record<number, string>,
 ): Promise<T> {
+  // The free tier can take about a minute to wake from sleep, so wait long
+  // before giving up and never surface a raw timeout.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   let res: Response;
   try {
-    res = await fetch(path, init);
+    res = await fetch(path, { ...init, signal: controller.signal });
   } catch {
-    throw new ApiError(NETWORK_MESSAGE, 0);
+    throw new ApiError(
+      controller.signal.aborted ? STARTING_MESSAGE : NETWORK_MESSAGE,
+      0,
+    );
+  } finally {
+    clearTimeout(timer);
   }
 
   if (res.ok) {
@@ -71,6 +85,10 @@ async function request<T>(
   throw new ApiError(message, res.status);
 }
 
+export function checkHealth(): Promise<{ status: string }> {
+  return request<{ status: string }>('/api/health', { method: 'GET' }, {});
+}
+
 export function getStatus(): Promise<StatusResponse> {
   return request<StatusResponse>('/api/status', { method: 'GET' }, {});
 }
@@ -82,7 +100,7 @@ export function uploadPdf(file: File): Promise<UploadResponse> {
     '/api/upload',
     { method: 'POST', body: form },
     {
-      413: 'That file is too large. The limit is 10 MB.',
+      413: 'That file is too large. The limit is 5 MB.',
       500: 'The PDF could not be processed. Please try a different file.',
     },
   );
