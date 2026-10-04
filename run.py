@@ -1,16 +1,12 @@
-# run.py
-from app.answerer import answer_question
+from app.retriever import retrieve
 
-questions = [
-    "what are the passing marks",
-    "what is the capital of France",
-    "what is taught in the artificial intelligence course",
-]
+question = "what are the passing marks"
 
-for q in questions:
-    result = answer_question(q)
-    print("=" * 60)
-    print("Q:", q)
-    print("A:", result["answer"])
-    print("Sources:", result["sources"])
-    print()
+print("WITHOUT RERANKING")
+for i, h in enumerate(retrieve(question, use_rerank=False)[:5], start=1):
+    print(f"{i}. page {h['page']}  dist {h['distance']:.3f}  {h['text'][:80]}")
+
+print("\nWITH RERANKING")
+for i, h in enumerate(retrieve(question, use_rerank=True), start=1):
+    print(f"{i}. page {h['page']}  score {h['rerank_score']:.3f}  "
+          f"(was rank {h['original_rank']})  {h['text'][:80]}")

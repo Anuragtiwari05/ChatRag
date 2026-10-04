@@ -9,27 +9,36 @@ from dotenv import load_dotenv     # reads the .env file into those variables
 # Without this line, .env is just a text file nobody opens.
 load_dotenv()
 
-# Pull the key out of the environment.
-# os.getenv returns None if the name is not found, instead of crashing.
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+# ---- API keys ----
+# Fail fast: if a key is missing, stop here with a clear message instead of
+# failing 200 lines later with a confusing error from the provider.
 
-# Fail fast.
-# If the key is missing, stop right here with a clear message,
-# instead of failing 200 lines later with a confusing error from Google.
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 if not GEMINI_API_KEY:
     raise ValueError("GEMINI_API_KEY is missing. Check your .env file.")
 
-# Two different models, because they do two different jobs.
-EMBEDDING_MODEL = "gemini-embedding-001"   # turns text into numbers, used for searching
-CHAT_MODEL = "gemini-3.8-lite"            # writes the final answer in English
+COHERE_API_KEY = os.getenv("COHERE_API_KEY")
+if not COHERE_API_KEY:
+    raise ValueError("COHERE_API_KEY is missing. Check your .env file.")
 
-# ---- Tuning knobs. These change answer quality. ----
+# ---- Models. Three jobs, three models. ----
+
+EMBEDDING_MODEL = "gemini-embedding-001"   # text to numbers, for searching
+CHAT_MODEL = "gemini-3.8-lite"             # writes the final answer
+RERANK_MODEL = "rerank-v3.5"               # reorders chunks by true relevance
+
+# ---- Chunking ----
 
 CHUNK_SIZE = 250      # words per chunk. Too small loses context, too big wastes tokens.
-CHUNK_OVERLAP = 50   # words repeated from the previous chunk, so a sentence
+CHUNK_OVERLAP = 50    # words repeated from the previous chunk, so a sentence
                       # cut in half still appears whole somewhere.
-TOP_K = 5             # how many chunks to retrieve per question.
-                      # Too few misses the answer, too many adds noise and cost.
+
+# ---- Retrieval. Retrieve many, keep few. ----
+# The vector search is good at NOT missing the answer (recall).
+# The reranker is good at picking the best one (precision).
+
+RETRIEVE_K = 20   # how many chunks the vector search pulls
+TOP_K = 5         # how many survive reranking and reach the LLM
 
 # ---- Where Chroma keeps its data ----
 

@@ -1,33 +1,31 @@
 # retriever.py
 # Job of this file: take a question, return the most relevant chunks.
-# No LLM involved here at all. This is pure search.
+# Two stages now: cheap vector search to get 20, then reranking to pick 5.
 
-from app.config import TOP_K
+from app.config import RETRIEVE_K
 from app.embedder import embed_query
+from app.reranker import rerank
 from app.store import get_collection
 
 
-def retrieve(question, top_k=TOP_K):
+def retrieve(question, top_k=RETRIEVE_K, use_rerank=True):
     """
-    Returns a list of dicts:
-    [{"text": "...", "page": 3, "distance": 0.21}, ...]
-    Closest match first.
+    Returns a list of dicts, best match first.
+
+    use_rerank is a switch so you can run the same question both ways and
+    compare. Without it you would have to edit code to A/B test, which means
+    you would not bother.
     """
 
-    # Embed the question with the SAME model used for the chunks,
-    # and with task_type RETRIEVAL_QUERY instead of RETRIEVAL_DOCUMENT.
     query_vector = embed_query(question)
-
     collection = get_collection()
 
     results = collection.query(
-        query_embeddings=[query_vector],   # a list, because you can ask several at once
+        query_embeddings=[query_vector],
         n_results=top_k,
         include=["documents", "metadatas", "distances"],
     )
 
-    # Chroma returns lists of lists, one inner list per question asked.
-    # We only asked one question, so we take index 0 of each.
     documents = results["documents"][0]
     metadatas = results["metadatas"][0]
     distances = results["distances"][0]
@@ -39,5 +37,8 @@ def retrieve(question, top_k=TOP_K):
             "page": meta["page"],
             "distance": distance,
         })
+
+    if use_rerank:
+        return rerank(question, hits)
 
     return hits
