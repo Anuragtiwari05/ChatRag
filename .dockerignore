@@ -1,0 +1,11 @@
+venv/
+chroma_db/
+data/
+tests/
+.env
+__pycache__/
+results_*.json
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+.git/
