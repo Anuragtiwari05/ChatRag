@@ -12,11 +12,36 @@ import sys
 import time
 from datetime import datetime
 
+from langfuse import observe, get_client   # NEW: Langfuse tracing
+
 from app.answerer import answer_question
 from tests.questions import QUESTIONS
 
+langfuse = get_client()   # NEW: Langfuse client (reads keys from .env)
 
-def grade_one(item, index, total):
+# A partial answer counts as half. Scoring it as a full pass flatters you,
+# scoring it as a fail hides real progress.
+# (Moved up here because both grade_one and summarise use it now.)
+POINTS = {"y": 1.0, "p": 0.5, "n": 0.0}
+
+
+# NEW: wraps each test question in its own parent step called "eval-question".
+# Real user questions start with "answer-question", eval runs start with
+# "eval-question", so the two never mix in Langfuse.
+@observe(name="eval-question")
+def run_eval_question(question, label, category):
+    # Save which run and category this belongs to, so you can filter later
+    langfuse.update_current_span(
+        metadata={"source": "eval", "run_label": label, "category": category}
+    )
+    result = answer_question(question)
+
+    # Remember this trace's ID, so we can attach your grade to it later
+    trace_id = langfuse.get_current_trace_id()
+    return result, trace_id
+
+
+def grade_one(item, index, total, label):
     """Runs one question, shows the result, asks you to grade it."""
 
     print("=" * 70)
@@ -25,7 +50,8 @@ def grade_one(item, index, total):
     print()
 
     start = time.time()
-    result = answer_question(item["q"])
+    # CHANGED: call through the Langfuse wrapper instead of answer_question directly
+    result, trace_id = run_eval_question(item["q"], label, item["category"])
     elapsed = time.time() - start
 
     print("EXPECTED:", item["expected"])
@@ -46,6 +72,16 @@ def grade_one(item, index, total):
 
     note = input("Note (press enter to skip): ").strip()
 
+    # NEW: attach your grade to the trace in Langfuse as a score (1, 0.5 or 0).
+    # Now when you open a trace, you can see if you marked it right or wrong.
+    if trace_id:
+        langfuse.create_score(
+            name="human_verdict",
+            value=POINTS[verdict],
+            trace_id=trace_id,
+            comment=note or None,
+        )
+
     return {
         "question": item["q"],
         "category": item["category"],
@@ -62,11 +98,7 @@ def grade_one(item, index, total):
 def summarise(results):
     """Prints the score overall and broken down by category."""
 
-    # A partial answer counts as half. Scoring it as a full pass flatters you,
-    # scoring it as a fail hides real progress.
-    points = {"y": 1.0, "p": 0.5, "n": 0.0}
-
-    total_score = sum(points[r["verdict"]] for r in results)
+    total_score = sum(POINTS[r["verdict"]] for r in results)
     print()
     print("=" * 70)
     print(f"OVERALL: {total_score} / {len(results)}  "
@@ -80,7 +112,7 @@ def summarise(results):
 
     print("By category:")
     for name, items in categories.items():
-        score = sum(points[i["verdict"]] for i in items)
+        score = sum(POINTS[i["verdict"]] for i in items)
         print(f"  {name:<15} {score} / {len(items)}")
 
     avg_time = sum(r["seconds"] for r in results) / len(results)
@@ -93,37 +125,43 @@ def summarise(results):
             if r["note"]:
                 print(f"       {r['note']}")
 
+
 def main():
     label = sys.argv[1] if len(sys.argv) > 1 else "unlabelled"
     filename = f"results_{label}.json"
 
     results = []
-    for i, item in enumerate(QUESTIONS, start=1):
-        try:
-            results.append(grade_one(item, i, len(QUESTIONS)))
-        except Exception as e:
-            # Record the failure and carry on rather than losing the whole run.
-            print(f"\nQuestion {i} failed: {e}\n")
-            results.append({
-                "question": item["q"],
-                "category": item["category"],
-                "expected": item["expected"],
-                "answer": f"ERROR: {e}",
-                "sources": [],
-                "rejected": False,
-                "seconds": 0,
-                "verdict": "n",
-                "note": "crashed",
-            })
+    try:
+        for i, item in enumerate(QUESTIONS, start=1):
+            try:
+                results.append(grade_one(item, i, len(QUESTIONS), label))
+            except Exception as e:
+                # Record the failure and carry on rather than losing the whole run.
+                print(f"\nQuestion {i} failed: {e}\n")
+                results.append({
+                    "question": item["q"],
+                    "category": item["category"],
+                    "expected": item["expected"],
+                    "answer": f"ERROR: {e}",
+                    "sources": [],
+                    "rejected": False,
+                    "seconds": 0,
+                    "verdict": "n",
+                    "note": "crashed",
+                })
 
-        # Save after EVERY question, not at the end.
-        # A crash at question 19 should not cost you 18 graded answers.
-        with open(filename, "w", encoding="utf-8") as f:
-            json.dump({
-                "label": label,
-                "run_at": datetime.now().isoformat(timespec="seconds"),
-                "results": results,
-            }, f, indent=2)
+            # Save after EVERY question, not at the end.
+            # A crash at question 19 should not cost you 18 graded answers.
+            with open(filename, "w", encoding="utf-8") as f:
+                json.dump({
+                    "label": label,
+                    "run_at": datetime.now().isoformat(timespec="seconds"),
+                    "results": results,
+                }, f, indent=2)
+    finally:
+        # NEW: send all remaining traces and scores to Langfuse before exiting.
+        # "finally" means this runs even if you stop the script with Ctrl + C.
+        langfuse.flush()
 
     summarise(results)
     print(f"\nSaved to {filename}")

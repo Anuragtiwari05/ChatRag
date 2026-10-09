@@ -24,7 +24,7 @@ if not COHERE_API_KEY:
 # ---- Models. Three jobs, three models. ----
 
 EMBEDDING_MODEL = "gemini-embedding-001"   # text to numbers, for searching
-CHAT_MODEL = "gemini-3.8-lite"             # writes the final answer
+CHAT_MODEL = "gemini-3.5-flash-lite"            # writes the final answer
 RERANK_MODEL = "rerank-v3.5"               # reorders chunks by true relevance
 
 # ---- Chunking ----

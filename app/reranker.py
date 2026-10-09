@@ -11,12 +11,16 @@
 # expensive method to narrow 20 down to 5.
 
 import cohere
+from langfuse import observe   # NEW: Langfuse decorator for tracing
 
 from app.config import COHERE_API_KEY, RERANK_MODEL, TOP_K
 
 client = cohere.ClientV2(api_key=COHERE_API_KEY)
 
 
+# NEW: records the rerank step separately, so you can see its time and which
+# chunks it picked, compared to what the retriever sent in.
+@observe(name="rerank")
 def rerank(question, hits, top_k=TOP_K):
     """
     Takes the retrieved hits, returns the best top_k, reordered.

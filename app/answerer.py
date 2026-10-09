@@ -10,13 +10,24 @@ from google.genai import errors
 
 from app.config import GEMINI_API_KEY, CHAT_MODEL
 from app.retriever import retrieve
+from app.guardrails import check_input, check_output   # input + output guardrails
+
+# observe marks functions as steps, get_client lets us add extra details
+from langfuse import observe, get_client
 
 client = genai.Client(api_key=GEMINI_API_KEY)
+langfuse = get_client()   # Langfuse client (reads keys from .env)
 
 # Anything further away than this, we treat as "not in the document".
 # Chosen from real measurements: answerable questions came back around
 # 0.70 to 0.76, the France question came back at 1.03 and above.
 DISTANCE_THRESHOLD = 0.95
+
+# NEW: judge verdicts turned into numbers for the Langfuse "groundedness" score
+GROUNDEDNESS_SCORES = {"supported": 1.0, "partial": 0.5, "unsupported": 0.0}
+
+# NEW: shown to the user when the output guardrail blocks an answer
+UNVERIFIED_ANSWER = "I couldn't find a reliable answer to that in the document."
 
 
 SYSTEM_PROMPT = """You are a document question answering assistant.
@@ -55,6 +66,12 @@ def extract_cited_pages(answer_text):
     return sorted(set(int(n) for n in found))
 
 
+# as_type="generation" tells Langfuse this step is an LLM call,
+# so it shows model name, tokens and cost for it.
+# capture_input/output=False because we set them ourselves below
+# (the raw Gemini response object is messy to display).
+@observe(name="gemini-answer", as_type="generation",
+         capture_input=False, capture_output=False)
 def generate_with_retry(prompt, attempts=3):
     """
     Retries on 503 with a growing wait between tries.
@@ -66,10 +83,25 @@ def generate_with_retry(prompt, attempts=3):
     """
     for attempt in range(attempts):
         try:
-            return client.models.generate_content(
+            response = client.models.generate_content(
                 model=CHAT_MODEL,
                 contents=prompt,
             )
+
+            # Send the useful details of this LLM call to Langfuse
+            usage = response.usage_metadata
+            langfuse.update_current_generation(
+                model=CHAT_MODEL,
+                input=prompt,
+                output=response.text,
+                usage_details={
+                    "input": usage.prompt_token_count if usage else 0,
+                    "output": usage.candidates_token_count if usage else 0,
+                },
+                metadata={"attempts_used": attempt + 1},
+            )
+            return response
+
         except errors.ServerError:
             if attempt == attempts - 1:
                 raise                      # out of attempts, let it fail properly
@@ -78,11 +110,26 @@ def generate_with_retry(prompt, attempts=3):
             time.sleep(wait)
 
 
+# This is the top level step. Everything it calls appears nested inside it.
+@observe(name="answer-question")
 def answer_question(question):
     """
     Full question-to-answer flow.
     Returns a dict with the answer and the pages it cited.
     """
+
+    # Defence 0: input guardrail. Runs before anything else,
+    # so a blocked question costs no embedding, rerank or LLM call.
+    check = check_input(question)
+    if not check["allowed"]:
+        langfuse.update_current_span(
+            metadata={"status": "blocked", "reason": check["reason"]}
+        )
+        return {
+            "answer": check["message"],
+            "sources": [],
+            "rejected": True,
+        }
 
     hits = retrieve(question)
 
@@ -91,6 +138,8 @@ def answer_question(question):
     relevant = [h for h in hits if h["distance"] < DISTANCE_THRESHOLD]
 
     if not relevant:
+        # Mark this run as rejected so it's easy to spot in Langfuse
+        langfuse.update_current_span(metadata={"status": "rejected"})
         return {
             "answer": "I could not find that in the document.",
             "sources": [],
@@ -98,6 +147,7 @@ def answer_question(question):
         }
 
     context = build_context(relevant)
+    context_pages = sorted(set(h["page"] for h in relevant))
 
     # Defence 2: instructions telling the model to stay inside the context.
     prompt = f"{SYSTEM_PROMPT}\n\nCONTEXT:\n{context}\n\nQUESTION: {question}\n\nANSWER:"
@@ -106,10 +156,45 @@ def answer_question(question):
 
     cited = extract_cited_pages(response.text)
 
+    # Defence 3 (NEW): output guardrail. A second Gemini call checks
+    # that the answer is actually backed by the retrieved chunks.
+    out = check_output(question, response.text, context, context_pages, cited)
+
+    # NEW: save the judge's verdict as a score on this trace in Langfuse
+    if out["verdict"] in GROUNDEDNESS_SCORES:
+        trace_id = langfuse.get_current_trace_id()
+        if trace_id:
+            langfuse.create_score(
+                name="groundedness",
+                value=GROUNDEDNESS_SCORES[out["verdict"]],
+                trace_id=trace_id,
+                comment=out["reason"] or None,
+            )
+
+    if not out["allowed"]:
+        langfuse.update_current_span(metadata={
+            "status": "blocked_output",
+            "verdict": out["verdict"],
+            "reason": out["reason"],
+        })
+        return {
+            "answer": UNVERIFIED_ANSWER,
+            "sources": [],
+            "rejected": True,
+        }
+
+    # Mark this run as answered, with the judge result and any fake citations
+    langfuse.update_current_span(metadata={
+        "status": "answered",
+        "verdict": out["verdict"],
+        "bad_citations": out["bad_citations"],
+    })
+
     return {
         "answer": response.text,
         # Fall back to the retrieved pages if the model cited nothing,
         # so the user is never left with no sources at all.
-        "sources": cited if cited else sorted(set(h["page"] for h in relevant)),
+        # NEW: fake citations are removed, so the user only sees real pages.
+        "sources": [p for p in cited if p in context_pages] or context_pages,
         "rejected": False,
     }
