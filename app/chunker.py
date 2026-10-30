@@ -2,10 +2,12 @@
 # Job of this file: take the page list from pdf_reader,
 # cut it into overlapping word chunks, keep the page number on each one.
 
+from typing import Any
+
 from app.config import CHUNK_SIZE, CHUNK_OVERLAP
 
 
-def chunk_pages(pages):
+def chunk_pages(pages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """
     Takes: [{"page": 1, "text": "..."}, ...]
     Gives: [{"chunk_id": 0, "page": 1, "text": "..."}, ...]

@@ -1,19 +1,27 @@
-﻿# guardrails.py
+# guardrails.py
 # Job of this file: safety checks around the LLM.
 #   check_input  runs BEFORE retrieval: blocks bad or malicious questions.
 #   check_output runs AFTER Gemini answers: blocks answers not backed by the PDF.
 
 import json
+import logging
 import re
+from typing import Any
 
 from google import genai
 from google.genai import types
 from langfuse import observe
 
-from app.config import GEMINI_API_KEY, CHAT_MODEL
+from app.config import GEMINI_API_KEY, CHAT_MODEL, GEMINI_TIMEOUT_SECONDS
 
-# Separate client for the judge, so guardrails do not depend on answerer.py
-judge_client = genai.Client(api_key=GEMINI_API_KEY)
+logger = logging.getLogger(__name__)
+
+# Separate client for the judge, so guardrails do not depend on answerer.py.
+# The timeout (in milliseconds) stops a stuck judge call from hanging the app.
+judge_client = genai.Client(
+    api_key=GEMINI_API_KEY,
+    http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_SECONDS * 1000),
+)
 
 
 # ======================= INPUT GUARDRAIL =======================
@@ -41,13 +49,13 @@ INJECTION_PATTERNS = [
 COMPILED_PATTERNS = [re.compile(p, re.IGNORECASE) for p in INJECTION_PATTERNS]
 
 
-def blocked(reason, message):
+def blocked(reason: str, message: str) -> dict[str, Any]:
     """Small helper so every 'no' result has the same shape."""
     return {"allowed": False, "reason": reason, "message": message}
 
 
 @observe(name="input-guardrail")
-def check_input(question):
+def check_input(question: str) -> dict[str, Any]:
     """
     Returns {"allowed": True, ...} if the question is safe to process,
     otherwise {"allowed": False, "reason": ..., "message": ...}.
@@ -82,7 +90,8 @@ def check_input(question):
 REFUSAL_TEXT = "I could not find that in the document."
 
 
-def build_judge_prompt(question, answer, context):
+def build_judge_prompt(question: str, answer: str, context: str) -> str:
+    """Builds the instructions that ask Gemini to fact check an answer."""
     # Double braces {{ }} below print as single braces { }.
     # They are needed because this is an f-string.
     return f"""You are a strict fact checker for a document question answering app.
@@ -109,7 +118,13 @@ unsupported = the main claims are not in the context
 
 
 @observe(name="output-guardrail")
-def check_output(question, answer, context, context_pages, cited_pages):
+def check_output(
+    question: str,
+    answer: str,
+    context: str,
+    context_pages: list[int],
+    cited_pages: list[int],
+) -> dict[str, Any]:
     """
     Returns {"allowed": bool, "verdict": str, "reason": str, "bad_citations": list}.
     Only "unsupported" answers are blocked. "partial" is allowed through,
@@ -139,6 +154,7 @@ def check_output(question, answer, context, context_pages, cited_pages):
     except Exception as e:
         # If the judge itself fails, let the answer through instead of
         # breaking the app. The error is still visible in Langfuse.
+        logger.warning("Judge call failed, letting the answer through: %s", e)
         return {"allowed": True, "verdict": "judge_error",
                 "reason": str(e), "bad_citations": bad_citations}
 

@@ -1,32 +1,48 @@
 # answerer.py
 # Job of this file: turn retrieved chunks into a written answer with citations.
-# This is the only place in the project where an LLM writes text.
+# This is the only place in the project where an LLM writes the final text.
+# (guardrails.py also calls Gemini, but only to judge an answer, not to write one.)
+#
+# Full flow of answer_question():
+#   input guardrail -> retrieve + rerank -> distance threshold -> Gemini answer
+#   -> output guardrail (fake citation check + judge) -> answer with sources
 
+import logging
 import re
 import time
+from typing import Any
 
 from google import genai
-from google.genai import errors
+from google.genai import errors, types
 
-from app.config import GEMINI_API_KEY, CHAT_MODEL
+from app.config import GEMINI_API_KEY, CHAT_MODEL, GEMINI_TIMEOUT_SECONDS
 from app.retriever import retrieve
 from app.guardrails import check_input, check_output   # input + output guardrails
 
 # observe marks functions as steps, get_client lets us add extra details
 from langfuse import observe, get_client
 
-client = genai.Client(api_key=GEMINI_API_KEY)
+logger = logging.getLogger(__name__)
+
+# The timeout is in milliseconds. Without it a stuck request would wait forever.
+client = genai.Client(
+    api_key=GEMINI_API_KEY,
+    http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_SECONDS * 1000),
+)
 langfuse = get_client()   # Langfuse client (reads keys from .env)
+
+# A chunk returned by the retriever: {"text", "page", "distance", ...}
+Hit = dict[str, Any]
 
 # Anything further away than this, we treat as "not in the document".
 # Chosen from real measurements: answerable questions came back around
 # 0.70 to 0.76, the France question came back at 1.03 and above.
 DISTANCE_THRESHOLD = 0.95
 
-# NEW: judge verdicts turned into numbers for the Langfuse "groundedness" score
+# Judge verdicts turned into numbers for the Langfuse "groundedness" score
 GROUNDEDNESS_SCORES = {"supported": 1.0, "partial": 0.5, "unsupported": 0.0}
 
-# NEW: shown to the user when the output guardrail blocks an answer
+# Shown to the user when the output guardrail blocks an answer
 UNVERIFIED_ANSWER = "I couldn't find a reliable answer to that in the document."
 
 
@@ -42,7 +58,7 @@ Rules:
 """
 
 
-def build_context(hits):
+def build_context(hits: list[Hit]) -> str:
     """
     Turns the list of chunks into one labelled block of text.
     The page labels are what make citation possible: the model can only
@@ -54,7 +70,7 @@ def build_context(hits):
     return "\n\n---\n\n".join(parts)
 
 
-def extract_cited_pages(answer_text):
+def extract_cited_pages(answer_text: str) -> list[int]:
     """
     Finds every "page N" mentioned in the answer and returns the numbers.
 
@@ -72,7 +88,7 @@ def extract_cited_pages(answer_text):
 # (the raw Gemini response object is messy to display).
 @observe(name="gemini-answer", as_type="generation",
          capture_input=False, capture_output=False)
-def generate_with_retry(prompt, attempts=3):
+def generate_with_retry(prompt: str, attempts: int = 3) -> Any:
     """
     Retries on 503 with a growing wait between tries.
     This is exponential backoff: wait 1s, then 2s, then 4s.
@@ -106,16 +122,35 @@ def generate_with_retry(prompt, attempts=3):
             if attempt == attempts - 1:
                 raise                      # out of attempts, let it fail properly
             wait = 2 ** attempt            # 1, then 2, then 4 seconds
-            print(f"Model busy, retrying in {wait}s...")
+            logger.warning("Model busy, retrying in %ss...", wait)
             time.sleep(wait)
+
+
+def refused(answer: str) -> dict[str, Any]:
+    """Builds the result for a question we chose not to answer."""
+    return {"answer": answer, "sources": [], "rejected": True}
+
+
+def record_groundedness(out: dict[str, Any]) -> None:
+    """Saves the judge's verdict as a "groundedness" score on the current Langfuse trace."""
+    if out["verdict"] not in GROUNDEDNESS_SCORES:
+        return
+    trace_id = langfuse.get_current_trace_id()
+    if trace_id:
+        langfuse.create_score(
+            name="groundedness",
+            value=GROUNDEDNESS_SCORES[out["verdict"]],
+            trace_id=trace_id,
+            comment=out["reason"] or None,
+        )
 
 
 # This is the top level step. Everything it calls appears nested inside it.
 @observe(name="answer-question")
-def answer_question(question):
+def answer_question(question: str) -> dict[str, Any]:
     """
     Full question-to-answer flow.
-    Returns a dict with the answer and the pages it cited.
+    Returns {"answer": str, "sources": list[int], "rejected": bool}.
     """
 
     # Defence 0: input guardrail. Runs before anything else,
@@ -125,11 +160,7 @@ def answer_question(question):
         langfuse.update_current_span(
             metadata={"status": "blocked", "reason": check["reason"]}
         )
-        return {
-            "answer": check["message"],
-            "sources": [],
-            "rejected": True,
-        }
+        return refused(check["message"])
 
     hits = retrieve(question)
 
@@ -140,11 +171,7 @@ def answer_question(question):
     if not relevant:
         # Mark this run as rejected so it's easy to spot in Langfuse
         langfuse.update_current_span(metadata={"status": "rejected"})
-        return {
-            "answer": "I could not find that in the document.",
-            "sources": [],
-            "rejected": True,
-        }
+        return refused("I could not find that in the document.")
 
     context = build_context(relevant)
     context_pages = sorted(set(h["page"] for h in relevant))
@@ -156,20 +183,11 @@ def answer_question(question):
 
     cited = extract_cited_pages(response.text)
 
-    # Defence 3 (NEW): output guardrail. A second Gemini call checks
+    # Defence 3: output guardrail. A second Gemini call checks
     # that the answer is actually backed by the retrieved chunks.
     out = check_output(question, response.text, context, context_pages, cited)
 
-    # NEW: save the judge's verdict as a score on this trace in Langfuse
-    if out["verdict"] in GROUNDEDNESS_SCORES:
-        trace_id = langfuse.get_current_trace_id()
-        if trace_id:
-            langfuse.create_score(
-                name="groundedness",
-                value=GROUNDEDNESS_SCORES[out["verdict"]],
-                trace_id=trace_id,
-                comment=out["reason"] or None,
-            )
+    record_groundedness(out)
 
     if not out["allowed"]:
         langfuse.update_current_span(metadata={
@@ -177,11 +195,7 @@ def answer_question(question):
             "verdict": out["verdict"],
             "reason": out["reason"],
         })
-        return {
-            "answer": UNVERIFIED_ANSWER,
-            "sources": [],
-            "rejected": True,
-        }
+        return refused(UNVERIFIED_ANSWER)
 
     # Mark this run as answered, with the judge result and any fake citations
     langfuse.update_current_span(metadata={
@@ -194,7 +208,7 @@ def answer_question(question):
         "answer": response.text,
         # Fall back to the retrieved pages if the model cited nothing,
         # so the user is never left with no sources at all.
-        # NEW: fake citations are removed, so the user only sees real pages.
+        # Fake citations are removed, so the user only sees real pages.
         "sources": [p for p in cited if p in context_pages] or context_pages,
         "rejected": False,
     }

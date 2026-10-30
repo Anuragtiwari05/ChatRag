@@ -1,6 +1,18 @@
-﻿.env
+# Secrets
+.env
+
+# Python
 venv/
 __pycache__/
 *.pyc
+
+# Local vector store (recreated on every upload)
 chroma_db/
+
+# Uploaded sample PDFs
 data/*.pdf
+
+# Frontend. frontend/out is built by the Dockerfile, so it is never committed.
+frontend/node_modules/
+frontend/.next/
+frontend/out/

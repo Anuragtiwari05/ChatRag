@@ -1,3 +1,10 @@
+# run.py
+# A small manual experiment: search the same question with and without
+# reranking and print both top 5 lists side by side, so you can SEE what the
+# reranker changes. Not used by the web app.
+#
+# Usage:  python run.py   (a PDF must already be uploaded into chroma_db)
+
 from app.retriever import retrieve
 
 question = "what are the passing marks"

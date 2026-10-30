@@ -1,11 +1,22 @@
-venv/
+# Files Docker should NOT send to the build. Keeps the image small and, most
+# importantly, keeps secrets out of it.
+
+# Secrets and local data
+.env
 chroma_db/
 data/
-tests/
-.env
+
+# Python leftovers
+venv/
 __pycache__/
-results_*.json
+*.pyc
+
+# Frontend: the Dockerfile reinstalls and rebuilds these itself
 frontend/node_modules/
 frontend/.next/
 frontend/out/
+
+# Not needed at runtime
+tests/
+results_*.json
 .git/

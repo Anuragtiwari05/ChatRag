@@ -1,8 +1,10 @@
 # retriever.py
 # Job of this file: take a question, return the most relevant chunks.
-# Two stages now: cheap vector search to get 20, then reranking to pick 5.
+# Two stages: cheap vector search to get 20, then reranking to pick 5.
 
-from langfuse import observe   # NEW: Langfuse decorator for tracing
+from typing import Any
+
+from langfuse import observe   # Langfuse decorator for tracing
 
 from app.config import RETRIEVE_K
 from app.embedder import embed_query
@@ -10,10 +12,10 @@ from app.reranker import rerank
 from app.store import get_collection
 
 
-# NEW: @observe records this function as a step called "retrieve" in Langfuse.
+# @observe records this function as a step called "retrieve" in Langfuse.
 # It automatically saves the input (question) and output (the hits) and the time taken.
 @observe(name="retrieve")
-def retrieve(question, top_k=RETRIEVE_K, use_rerank=True):
+def retrieve(question: str, top_k: int = RETRIEVE_K, use_rerank: bool = True) -> list[dict[str, Any]]:
     """
     Returns a list of dicts, best match first.
 

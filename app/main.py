@@ -1,37 +1,47 @@
 # main.py
-# FastAPI app: JSON API under /api, plus the statically exported frontend at /.
+# The web server. FastAPI serves two things from one process:
+#   1. a JSON API under /api (upload, ask, status, health)
+#   2. the statically exported Next.js frontend at /
+# One server on one origin means no CORS setup is needed.
+#
+# Start it with:  uvicorn app.main:app --port 8000
 
 import logging
 import os
 import tempfile
 from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+# config is imported through these modules. It checks the API keys and fails
+# at startup with a clear message if GEMINI_API_KEY or COHERE_API_KEY is missing.
 from app.answerer import answer_question
 from app.chunker import chunk_pages
 from app.embedder import embed_chunks
 from app.pdf_reader import read_pdf
 from app.store import get_collection, store_chunks
 
-logger = logging.getLogger("uvicorn.error")
+logger = logging.getLogger(__name__)
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024    # 5 MB, the free instance has 512 MB of RAM
-READ_BLOCK = 1024 * 1024
+READ_BLOCK = 1024 * 1024              # read the upload 1 MB at a time
 EMBED_BATCH = 50   # chunks embedded and stored at a time, so vectors never pile up in memory
 
+# Where `npm run build` puts the static frontend.
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend" / "out"
 
 app = FastAPI(title="PDF Chat")
 
 
 class AskRequest(BaseModel):
+    """The JSON body of POST /api/ask."""
     question: str
 
 
-def clear_collection():
+def clear_collection() -> None:
     """Remove every chunk so a new upload replaces the previous document."""
     collection = get_collection()
     ids = collection.get(include=[])["ids"]
@@ -39,18 +49,15 @@ def clear_collection():
         collection.delete(ids=ids)
 
 
-@app.post("/api/upload")
-def upload(file: UploadFile = File(...)):
-    filename = file.filename or ""
-    if not filename.lower().endswith(".pdf"):
-        raise HTTPException(status_code=400, detail="Only .pdf files are accepted.")
-
-    tmp_path = None
-    try:
-        # Stream to disk and stop as soon as the size limit is crossed.
-        size = 0
-        with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
-            tmp_path = tmp.name
+def save_upload_to_temp(file: UploadFile) -> str:
+    """
+    Streams the uploaded file to a temporary file on disk and returns its path.
+    Stops as soon as the size limit is crossed, so a huge file never fills memory.
+    The caller must delete the temporary file.
+    """
+    size = 0
+    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
+        try:
             while True:
                 block = file.file.read(READ_BLOCK)
                 if not block:
@@ -62,6 +69,42 @@ def upload(file: UploadFile = File(...)):
                         detail="File is too large. The limit is 5 MB.",
                     )
                 tmp.write(block)
+        except Exception:
+            tmp.close()
+            os.remove(tmp.name)   # do not leave a half written file behind
+            raise
+        return tmp.name
+
+
+def index_chunks(chunks: list[dict[str, Any]]) -> int:
+    """
+    Replaces the stored document with these chunks and returns the chunk count.
+    Embeds and stores one batch at a time, then drops its vectors to save memory.
+    """
+    clear_collection()
+    count = 0
+    try:
+        for i in range(0, len(chunks), EMBED_BATCH):
+            batch = embed_chunks(chunks[i:i + EMBED_BATCH])
+            count = store_chunks(batch)
+            for c in batch:
+                c.pop("vector", None)
+    except Exception:
+        clear_collection()   # never leave half a document behind
+        raise
+    return count
+
+
+@app.post("/api/upload")
+def upload(file: UploadFile = File(...)) -> dict[str, Any]:
+    """Reads a PDF, chunks it, embeds it and stores it. Replaces any earlier document."""
+    filename = file.filename or ""
+    if not filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Only .pdf files are accepted.")
+
+    tmp_path = None
+    try:
+        tmp_path = save_upload_to_temp(file)
 
         pages = read_pdf(tmp_path)
         page_count = len(pages)
@@ -73,18 +116,7 @@ def upload(file: UploadFile = File(...)):
                 detail="No readable text found in this PDF. Scanned documents are not supported.",
             )
 
-        # Embed and store one batch at a time, then drop its vectors.
-        clear_collection()
-        count = 0
-        try:
-            for i in range(0, len(chunks), EMBED_BATCH):
-                batch = embed_chunks(chunks[i:i + EMBED_BATCH])
-                count = store_chunks(batch)
-                for c in batch:
-                    c.pop("vector", None)
-        except Exception:
-            clear_collection()   # never leave half a document behind
-            raise
+        count = index_chunks(chunks)
 
         return {
             "filename": filename,
@@ -103,11 +135,14 @@ def upload(file: UploadFile = File(...)):
 
 
 @app.post("/api/ask")
-def ask(body: AskRequest):
+def ask(body: AskRequest) -> dict[str, Any]:
+    """Answers one question about the loaded document. Returns answer, sources, rejected."""
     question = body.question.strip()
     if not question:
         raise HTTPException(status_code=400, detail="Question must not be empty.")
 
+    # 409 tells the frontend the document is gone (for example after a restart
+    # on the free plan), so it can ask the user to upload again.
     if get_collection().count() == 0:
         raise HTTPException(
             status_code=409,
@@ -128,13 +163,15 @@ def ask(body: AskRequest):
 
 
 @app.get("/api/status")
-def status():
+def status() -> dict[str, Any]:
+    """Tells the frontend whether a document is currently loaded."""
     count = get_collection().count()
     return {"has_document": count > 0, "chunk_count": count}
 
 
 @app.get("/api/health")
-def health():
+def health() -> dict[str, str]:
+    """Cheap check used by Render's health check and by the frontend to wake the server."""
     return {"status": "ok"}
 
 

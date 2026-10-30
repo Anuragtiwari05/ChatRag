@@ -1,8 +1,15 @@
+// next.config.js
+// Next.js settings for this project.
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // 'export' makes `npm run build` write plain HTML, CSS and JS files into
+  // frontend/out. FastAPI serves that folder, so no Node server is needed.
   output: 'export',
   images: { unoptimized: true },
-  // Local dev only: forward /api to the FastAPI backend. Ignored by the static export.
+
+  // Local development only: while `npm run dev` runs on port 3000, forward
+  // /api calls to the FastAPI backend on port 8000. Ignored by the static export.
   ...(process.env.NODE_ENV === 'development'
     ? {
         async rewrites() {

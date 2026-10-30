@@ -2,10 +2,12 @@
 # Job of this file: take a PDF path, give back its text, one entry per page.
 # It does nothing clever. Clever happens later.
 
+from typing import Any
+
 import pymupdf  # this is PyMuPDF. Package name is pymupdf, import name is fitz.
 
 
-def read_pdf(file_path):
+def read_pdf(file_path: str) -> list[dict[str, Any]]:
     """
     Opens a PDF and pulls out the text page by page.
 

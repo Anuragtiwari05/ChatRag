@@ -2,16 +2,19 @@
 # Job of this file: put chunks and their vectors into Chroma,
 # and later, search them.
 
+from typing import Any
+
 import chromadb
 
 from app.config import CHROMA_PATH, COLLECTION_NAME
 
 # PersistentClient writes to disk, so the data survives after the script ends.
 # The alternative, chromadb.Client(), keeps everything in memory and loses it on exit.
+# Note: on Render's free plan the disk itself is temporary, so it is wiped on restart.
 client = chromadb.PersistentClient(path=CHROMA_PATH)
 
 
-def get_collection():
+def get_collection() -> Any:
     """
     A collection is like a table inside the database.
     get_or_create means this is safe to call on every run,
@@ -20,9 +23,9 @@ def get_collection():
     return client.get_or_create_collection(name=COLLECTION_NAME)
 
 
-def store_chunks(chunks):
+def store_chunks(chunks: list[dict[str, Any]]) -> int:
     """
-    Writes chunks into Chroma.
+    Writes chunks into Chroma and returns the total number of chunks stored.
 
     Chroma wants four parallel lists, all the same length and in the
     same order. Item 0 of each list describes the same chunk.

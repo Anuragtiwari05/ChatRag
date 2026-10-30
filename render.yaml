@@ -1,13 +1,28 @@
+# render.yaml
+# Render "Blueprint": tells Render how to build and run this app.
+# Render reads it automatically when you connect the GitHub repository.
+
 services:
   - type: web
     name: pdf-chat
-    env: docker
+    runtime: docker              # build from the Dockerfile in this repo
     plan: free
     dockerfilePath: ./Dockerfile
-    healthCheckPath: /api/health
-    autoDeploy: true
+    healthCheckPath: /api/health # Render calls this to know the app is alive
+    autoDeploy: true             # redeploy on every push to the main branch
     envVars:
+      # sync: false means the value is NOT stored in this file. You type it into
+      # the Render dashboard, so real keys never reach GitHub.
+      # Required: the app refuses to start without these two.
       - key: GEMINI_API_KEY
         sync: false
       - key: COHERE_API_KEY
         sync: false
+      # Optional: leave empty to run without Langfuse tracing.
+      - key: LANGFUSE_PUBLIC_KEY
+        sync: false
+      - key: LANGFUSE_SECRET_KEY
+        sync: false
+      - key: LANGFUSE_HOST
+        sync: false
+      # PORT is provided by Render itself, do not add it here.

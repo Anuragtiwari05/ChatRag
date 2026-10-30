@@ -6,30 +6,35 @@
 #
 # The label matters. Saving each run under a name is what lets you PROVE a
 # change helped, instead of assuming it did.
+#
+# This script is interactive: it waits for you to type y, n or p after every
+# answer. Each grade is also sent to Langfuse as a "human_verdict" score.
 
 import json
 import sys
 import time
 from datetime import datetime
+from typing import Any
 
-from langfuse import observe, get_client   # NEW: Langfuse tracing
+from langfuse import observe, get_client   # Langfuse tracing
 
 from app.answerer import answer_question
 from tests.questions import QUESTIONS
 
-langfuse = get_client()   # NEW: Langfuse client (reads keys from .env)
+langfuse = get_client()   # Langfuse client (reads keys from .env)
 
 # A partial answer counts as half. Scoring it as a full pass flatters you,
 # scoring it as a fail hides real progress.
-# (Moved up here because both grade_one and summarise use it now.)
+# (Defined at the top because both grade_one and summarise use it.)
 POINTS = {"y": 1.0, "p": 0.5, "n": 0.0}
 
 
-# NEW: wraps each test question in its own parent step called "eval-question".
+# Wraps each test question in its own parent step called "eval-question".
 # Real user questions start with "answer-question", eval runs start with
 # "eval-question", so the two never mix in Langfuse.
 @observe(name="eval-question")
-def run_eval_question(question, label, category):
+def run_eval_question(question: str, label: str, category: str) -> tuple[dict[str, Any], str | None]:
+    """Runs one question through the full pipeline. Returns (result, Langfuse trace id)."""
     # Save which run and category this belongs to, so you can filter later
     langfuse.update_current_span(
         metadata={"source": "eval", "run_label": label, "category": category}
@@ -41,7 +46,7 @@ def run_eval_question(question, label, category):
     return result, trace_id
 
 
-def grade_one(item, index, total, label):
+def grade_one(item: dict[str, str], index: int, total: int, label: str) -> dict[str, Any]:
     """Runs one question, shows the result, asks you to grade it."""
 
     print("=" * 70)
@@ -50,7 +55,7 @@ def grade_one(item, index, total, label):
     print()
 
     start = time.time()
-    # CHANGED: call through the Langfuse wrapper instead of answer_question directly
+    # Call through the Langfuse wrapper instead of answer_question directly
     result, trace_id = run_eval_question(item["q"], label, item["category"])
     elapsed = time.time() - start
 
@@ -72,7 +77,7 @@ def grade_one(item, index, total, label):
 
     note = input("Note (press enter to skip): ").strip()
 
-    # NEW: attach your grade to the trace in Langfuse as a score (1, 0.5 or 0).
+    # Attach your grade to the trace in Langfuse as a score (1, 0.5 or 0).
     # Now when you open a trace, you can see if you marked it right or wrong.
     if trace_id:
         langfuse.create_score(
@@ -95,7 +100,7 @@ def grade_one(item, index, total, label):
     }
 
 
-def summarise(results):
+def summarise(results: list[dict[str, Any]]) -> None:
     """Prints the score overall and broken down by category."""
 
     total_score = sum(POINTS[r["verdict"]] for r in results)
@@ -106,7 +111,7 @@ def summarise(results):
     print()
 
     # Group by category, because one average hides WHICH part is broken.
-    categories = {}
+    categories: dict[str, list[dict[str, Any]]] = {}
     for r in results:
         categories.setdefault(r["category"], []).append(r)
 
@@ -126,11 +131,12 @@ def summarise(results):
                 print(f"       {r['note']}")
 
 
-def main():
+def main() -> None:
+    """Runs every question in tests/questions.py and saves results_<label>.json."""
     label = sys.argv[1] if len(sys.argv) > 1 else "unlabelled"
     filename = f"results_{label}.json"
 
-    results = []
+    results: list[dict[str, Any]] = []
     try:
         for i, item in enumerate(QUESTIONS, start=1):
             try:
@@ -159,7 +165,7 @@ def main():
                     "results": results,
                 }, f, indent=2)
     finally:
-        # NEW: send all remaining traces and scores to Langfuse before exiting.
+        # Send all remaining traces and scores to Langfuse before exiting.
         # "finally" means this runs even if you stop the script with Ctrl + C.
         langfuse.flush()
 
