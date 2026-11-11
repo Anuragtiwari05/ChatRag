@@ -13,6 +13,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import Markdown from './Markdown';
 import { AlertIcon, ArrowUpRightIcon, InfoIcon, RetryIcon } from './Icons';
+import { track } from '../lib/analytics';
 import { videoLinkAt } from '../lib/youtube';
 import type { Source } from '../lib/sources';
 import type { Message } from './SourcesProvider';
@@ -59,6 +60,7 @@ function Citation({
     return (
       <a
         href={videoLinkAt(videoUrl, location)}
+        onClick={() => track('timestamp_clicked')}
         target="_blank"
         rel="noopener noreferrer"
         aria-label={`Open the video at ${label} (opens in a new tab)`}

@@ -33,6 +33,7 @@ import {
   type AskSource,
   type Summary,
 } from '../lib/api';
+import { track } from '../lib/analytics';
 import { readSavedLanguage, saveLanguage, type Language } from '../lib/languages';
 import { sourceInfo, type Source } from '../lib/sources';
 import { SpinnerIcon } from './Icons';
@@ -216,7 +217,12 @@ export function SourcesProvider({ children }: { children: React.ReactNode }) {
     [patch],
   );
 
-  const stop = useCallback((source: Source) => abortRef.current[source]?.abort(), []);
+  const stop = useCallback((source: Source) => {
+    const running = abortRef.current[source];
+    if (!running) return;
+    track('answer_stopped');
+    running.abort();
+  }, []);
 
   // Sends a question. When retryId is given, the existing failed answer is
   // reused instead of adding a new question to the chat.
@@ -225,6 +231,8 @@ export function SourcesProvider({ children }: { children: React.ReactNode }) {
       if (askingRef.current[source]) return; // a request is already running
       askingRef.current[source] = true;
       patch(source, () => ({ asking: true }));
+      // Only the source and the language are sent, never the question. A retry is not a new question.
+      if (retryId === undefined) track('question_asked', { source, language: languageRef.current });
 
       let answerId = retryId;
       if (answerId === undefined) {

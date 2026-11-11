@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ApiError, getStatus, ingestUrl, summarizeLoaded } from '../lib/api';
+import { track } from '../lib/analytics';
 import type { Language } from '../lib/languages';
 import { normalizeWebUrl, parseYouTubeId } from '../lib/youtube';
 import { useSource } from './SourcesProvider';
@@ -106,6 +107,7 @@ export default function UrlSourceView({ source }: { source: UrlSource }) {
     setLoading(true);
     try {
       const summary = await ingestUrl(address, source, language);
+      track(source === 'youtube' ? 'youtube_summarized' : 'article_summarized'); // never the link
       markLoaded({
         title: summary.title,
         meta: summary.meta,
@@ -131,6 +133,7 @@ export default function UrlSourceView({ source }: { source: UrlSource }) {
   const regenerate = useCallback(
     async (next: Language) => {
       if (loading) return;
+      track('summary_language_changed', { language: next });
       setLanguage(next);
       setError(null);
       setLoading(true);
@@ -146,6 +149,7 @@ export default function UrlSourceView({ source }: { source: UrlSource }) {
   );
 
   const askFromChip = (question: string) => {
+    track('suggested_question_clicked', { source });
     src.send(question);
     // Bring the chat into view so the answer can be seen arriving.
     document.getElementById('chat')?.scrollIntoView({

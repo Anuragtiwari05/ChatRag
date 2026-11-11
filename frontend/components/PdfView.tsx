@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ApiError, getStatus, summarizeLoaded, uploadPdf } from '../lib/api';
+import { track } from '../lib/analytics';
 import type { Language } from '../lib/languages';
 import { useSource } from './SourcesProvider';
 import UploadZone, { type UploadStage } from './UploadZone';
@@ -87,6 +88,7 @@ export default function PdfView() {
         setDone(true);
         await new Promise((r) => setTimeout(r, 400)); // let the bar reach the end
         markLoaded({ title: res.filename, meta: `${res.pages} ${res.pages === 1 ? 'page' : 'pages'}` });
+        track('pdf_uploaded'); // no file name or size, just the fact
       } catch (e) {
         setError(e instanceof ApiError ? e.message : 'Upload failed. Try again.');
         // Offer "Try again" only for problems that may be temporary.
@@ -108,13 +110,15 @@ export default function PdfView() {
   // The summary is optional: chat works without it. It is written from the loaded PDF.
   // Also used to rewrite an existing summary when its language is changed on the card.
   const summarize = useCallback(
-    async (language: Language) => {
+    async (language: Language): Promise<boolean> => {
       setSummaryError(null);
       setSummarizing(true);
       try {
         setSummary(await summarizeLoaded('pdf', language));
+        return true;
       } catch (e) {
         setSummaryError(e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
+        return false;
       } finally {
         setSummarizing(false);
       }
@@ -125,11 +129,13 @@ export default function PdfView() {
   // The language picked on the summary card also becomes the chat's reply language.
   const changeSummaryLanguage = (next: Language) => {
     if (summarizing) return;
+    track('summary_language_changed', { language: next });
     pdf.setLanguage(next);
     summarize(next);
   };
 
   const askFromChip = (question: string) => {
+    track('suggested_question_clicked', { source: 'pdf' });
     pdf.send(question);
     document.getElementById('chat')?.scrollIntoView({
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
@@ -152,7 +158,11 @@ export default function PdfView() {
           fileName={busy ? name : pdf.title}
           meta={pdf.meta}
           onFile={handleFile}
-          onSummarize={pdf.loaded && !pdf.summary && !busy ? () => summarize(pdf.language) : undefined}
+          onSummarize={
+            pdf.loaded && !pdf.summary && !busy
+              ? () => summarize(pdf.language).then((ok) => ok && track('pdf_summarized'))
+              : undefined
+          }
           summarizing={summarizing}
         />
         <AnimatePresence>

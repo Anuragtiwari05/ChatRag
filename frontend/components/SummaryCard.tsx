@@ -15,6 +15,7 @@ import LanguageSelect from './LanguageSelect';
 import type { Summary } from '../lib/api';
 import type { Language } from '../lib/languages';
 import type { Source } from '../lib/sources';
+import { track } from '../lib/analytics';
 import { timeToSeconds, videoLinkAt } from '../lib/youtube';
 
 interface SummaryCardProps {
@@ -103,7 +104,7 @@ async function copyToClipboard(text: string): Promise<boolean> {
   }
 }
 
-function CopyButton({ getText }: { getText: () => string }) {
+function CopyButton({ getText, source }: { getText: () => string; source: Source }) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -111,6 +112,7 @@ function CopyButton({ getText }: { getText: () => string }) {
 
   const copy = async () => {
     const ok = await copyToClipboard(getText());
+    if (ok) track('summary_copied', { source });
     setState(ok ? 'copied' : 'failed');
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setState('idle'), 2000);
@@ -178,6 +180,7 @@ function LocationChip({ location, source, url }: { location: string; source: Sou
     return (
       <a
         href={videoLinkAt(url, location)}
+        onClick={() => track('timestamp_clicked')}
         target="_blank"
         rel="noopener noreferrer"
         aria-label={`Open the video at ${location} (opens in a new tab)`}
@@ -232,6 +235,7 @@ function Outline({ source, summary, url }: { source: Source; summary: Summary; u
                 {source === 'youtube' && url && timeToSeconds(o.location) !== null ? (
                   <a
                     href={videoLinkAt(url, o.location)}
+                    onClick={() => track('timestamp_clicked')}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={`${o.location} ${o.label} (opens the video in a new tab)`}
@@ -385,7 +389,7 @@ export default function SummaryCard({
 
       {/* 9. Copy */}
       <motion.footer variants={part} className="py-5">
-        <CopyButton getText={() => summaryToMarkdown(source, summary, url)} />
+        <CopyButton source={source} getText={() => summaryToMarkdown(source, summary, url)} />
       </motion.footer>
     </motion.article>
   );

@@ -3,6 +3,7 @@
 // and puts the shared pieces around the page: providers, skip link and nav.
 
 import type { Metadata, Viewport } from 'next';
+import Script from 'next/script';
 import { GeistSans } from 'geist/font/sans';
 import { GeistMono } from 'geist/font/mono';
 import './globals.css';
@@ -37,6 +38,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Nav />
           <main id="main">{children}</main>
         </Providers>
+        {/* Umami analytics. Loaded after the page is interactive, so it never slows the first
+            paint. Events are sent through lib/analytics.ts, which sends no personal data. */}
+        <Script
+          src="https://cloud.umami.is/script.js"
+          data-website-id="c2dd5181-1cd9-4421-94d7-92458cc95428"
+          strategy="afterInteractive"
+        />
       </body>
     </html>
   );
