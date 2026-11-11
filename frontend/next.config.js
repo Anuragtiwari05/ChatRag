@@ -6,6 +6,9 @@ const nextConfig = {
   // 'export' makes `npm run build` write plain HTML, CSS and JS files into
   // frontend/out. FastAPI serves that folder, so no Node server is needed.
   output: 'export',
+  // Each page is written as <route>/index.html, which is what FastAPI's static
+  // file server looks for when someone opens /pdf, /youtube or /article.
+  trailingSlash: true,
   images: { unoptimized: true },
 
   // Local development only: while `npm run dev` runs on port 3000, forward

@@ -11,10 +11,13 @@ pydantic==2.13.5           # request body models in app/main.py
 pymupdf==1.28.2            # app/pdf_reader.py
 chromadb==1.5.9            # app/store.py
 
+# Reading articles
+trafilatura==2.3.1        # app/article.py: pulls clean text out of a web page
+
 # AI providers
 google-genai==2.28.0       # Gemini embeddings, answers and the groundedness judge
 cohere==7.2.0              # reranking
-httpx==0.28.1              # timeout error types caught in app/reranker.py
+httpx==0.28.1              # downloads articles, plus timeout error types in app/reranker.py
 
 # Observability and config
 langfuse==4.17.0           # tracing and scores (optional at runtime)

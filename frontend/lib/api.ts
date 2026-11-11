@@ -5,9 +5,37 @@
 // Every call has a timeout, so a slow or sleeping server never leaves the
 // screen waiting forever. Failures become an ApiError with a friendly message.
 
+import type { Source } from './sources';
+
+export interface KeyPoint {
+  heading: string; // short bold headline
+  detail: string; // two or three sentences with the specifics
+  location: string; // where it comes from: "04:12", "Page 3" or a section name. May be empty
+}
+
+/**
+ * What POST /api/ingest-url and POST /api/summarize return, and what a reload gets back
+ * from /api/status. The same shape for all three sources.
+ */
+export interface Summary {
+  title: string;
+  meta: string | null;
+  tldr: string;
+  overview: string;
+  key_points: KeyPoint[];
+  notable_details: string[];
+  takeaways: string[];
+  outline: { location: string; label: string }[]; // timestamps, sections or pages
+  suggested_questions: string[];
+}
+
 export interface StatusResponse {
   has_document: boolean;
   chunk_count: number;
+  title: string | null;
+  meta: string | null;
+  url: string | null;
+  summary: Summary | null;
 }
 
 export interface UploadResponse {
@@ -19,11 +47,17 @@ export interface UploadResponse {
 
 export interface AskRequest {
   question: string;
+  source: Source;
+}
+
+/** Where an answer came from: "Page 4", "12:30", "Section 3" or "summary". */
+export interface AskSource {
+  location: string;
 }
 
 export interface AskResponse {
   answer: string;
-  sources: number[];
+  sources: AskSource[];
   rejected: boolean;
 }
 
@@ -47,11 +81,30 @@ export class ApiError extends Error {
 export const TIMEOUTS_MS = {
   wake: 90_000,
   upload: 120_000, // reading, chunking and embedding a PDF takes a while
+  ingest: 180_000, // watching a video can take 30 to 90 seconds
   ask: 60_000,
 } as const;
 
 const NETWORK_MESSAGE = 'Could not reach the server. Check your connection and try again.';
 const TIMEOUT_MESSAGE = 'The server took too long to respond. Please try again.';
+
+/** Builds the error for a failed response. `detail` is the backend's own message. */
+function failure(
+  status: number,
+  detail: string,
+  messages: Record<number, string>,
+  trustDetail: boolean,
+): ApiError {
+  // The ingest endpoint writes messages meant for the screen, so show them as they are.
+  // Everywhere else a server error stays generic, so no raw error text leaks through.
+  const message =
+    (trustDetail && detail) ||
+    messages[status] ||
+    (status >= 500
+      ? 'Something went wrong on the server. Please try again in a moment.'
+      : detail || `Request failed (status ${status}).`);
+  return new ApiError(message, status);
+}
 
 /**
  * Sends a request with a timeout and turns every failure into an ApiError.
@@ -62,6 +115,7 @@ async function request<T>(
   init: RequestInit,
   timeoutMs: number,
   messages: Record<number, string> = {},
+  trustDetail = false,
 ): Promise<T> {
   // AbortController lets us cancel the fetch when the timer fires.
   const controller = new AbortController();
@@ -86,7 +140,6 @@ async function request<T>(
     }
   }
 
-  // Prefer the backend's own message for client errors, never a raw dump.
   let detail = '';
   try {
     const body = await res.json();
@@ -94,13 +147,7 @@ async function request<T>(
   } catch {
     /* the error body was not JSON, ignore it */
   }
-
-  const message =
-    messages[res.status] ??
-    (res.status >= 500
-      ? 'Something went wrong on the server. Please try again in a moment.'
-      : detail || `Request failed (status ${res.status}).`);
-  throw new ApiError(message, res.status);
+  throw failure(res.status, detail, messages, trustDetail);
 }
 
 /** GET /api/health: used first, to wake a sleeping server. */
@@ -108,24 +155,88 @@ export function checkHealth(): Promise<{ status: string }> {
   return request('/api/health', { method: 'GET' }, TIMEOUTS_MS.wake);
 }
 
-/** GET /api/status: is a document currently loaded on the server? */
-export function getStatus(): Promise<StatusResponse> {
-  return request('/api/status', { method: 'GET' }, TIMEOUTS_MS.wake);
+/** GET /api/status?source=...: is something loaded for this source, and what? */
+export function getStatus(source: Source): Promise<StatusResponse> {
+  return request(`/api/status?source=${source}`, { method: 'GET' }, TIMEOUTS_MS.wake);
 }
 
-/** POST /api/upload: sends the PDF as multipart form data. */
-export function uploadPdf(file: File): Promise<UploadResponse> {
-  const form = new FormData();
-  form.append('file', file);
-  return request('/api/upload', { method: 'POST', body: form }, TIMEOUTS_MS.upload, {
-    413: 'That file is too large. The limit is 5 MB.',
-    500: 'The PDF could not be processed. Please try a different file.',
+const UPLOAD_MESSAGES = {
+  413: 'That file is too large. The limit is 5 MB.',
+  500: 'The PDF could not be processed. Please try a different file.',
+};
+
+/**
+ * POST /api/upload: sends the PDF as multipart form data.
+ * Uses XMLHttpRequest instead of fetch because only XHR reports upload progress.
+ * onProgress receives 0 to 1 while the file travels to the server.
+ */
+export function uploadPdf(file: File, onProgress?: (fraction: number) => void): Promise<UploadResponse> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/upload');
+    xhr.timeout = TIMEOUTS_MS.upload;
+
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress?.(e.loaded / e.total);
+    };
+    xhr.upload.onload = () => onProgress?.(1);
+
+    xhr.onload = () => {
+      let body: { detail?: unknown } | null = null;
+      try {
+        body = JSON.parse(xhr.responseText);
+      } catch {
+        /* not JSON */
+      }
+      if (xhr.status >= 200 && xhr.status < 300 && body) {
+        resolve(body as unknown as UploadResponse);
+        return;
+      }
+      const detail = typeof body?.detail === 'string' ? body.detail : '';
+      reject(failure(xhr.status, detail, UPLOAD_MESSAGES, false));
+    };
+    xhr.onerror = () => reject(new ApiError(NETWORK_MESSAGE, 0, 'network'));
+    xhr.ontimeout = () => reject(new ApiError(TIMEOUT_MESSAGE, 0, 'timeout'));
+
+    const form = new FormData();
+    form.append('file', file);
+    xhr.send(form);
   });
 }
 
-/** POST /api/ask: asks one question about the loaded document. */
-export function askQuestion(question: string): Promise<AskResponse> {
-  const body: AskRequest = { question };
+/** POST /api/ingest-url: reads a video or article, summarizes it, indexes it for questions. */
+export function ingestUrl(url: string, source: 'youtube' | 'article'): Promise<Summary> {
+  return request(
+    '/api/ingest-url',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, source }),
+    },
+    TIMEOUTS_MS.ingest,
+    {},
+    true,
+  );
+}
+
+/** POST /api/summarize: writes the optional summary of the PDF that is loaded. */
+export function summarizePdf(): Promise<Summary> {
+  return request(
+    '/api/summarize',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: 'pdf' }),
+    },
+    TIMEOUTS_MS.ingest,
+    {},
+    true,
+  );
+}
+
+/** POST /api/ask: asks one question about one source. */
+export function askQuestion(question: string, source: Source): Promise<AskResponse> {
+  const body: AskRequest = { question, source };
   return request(
     '/api/ask',
     {
@@ -135,7 +246,7 @@ export function askQuestion(question: string): Promise<AskResponse> {
     },
     TIMEOUTS_MS.ask,
     {
-      409: 'No document is loaded on the server. Please upload your PDF again.',
+      409: 'Nothing is loaded on the server for this page. Add it again to continue.',
       500: 'The answer could not be generated. Please try again.',
     },
   );

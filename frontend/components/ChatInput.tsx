@@ -1,7 +1,9 @@
+'use client';
+
 // ChatInput.tsx
-// The message box fixed at the bottom of the chat area.
-// Enter sends, Shift + Enter adds a new line. The Ask button is disabled
-// while a request is in flight so a question can never be sent twice.
+// The message box fixed at the bottom of the chat panel.
+// Enter sends, Shift + Enter adds a new line. The box grows with the text.
+// It is disabled while a request is in flight, so a question can never be sent twice.
 
 import { useEffect, useRef, useState } from 'react';
 import { SendIcon, SpinnerIcon } from './Icons';
@@ -9,14 +11,17 @@ import { SendIcon, SpinnerIcon } from './Icons';
 const MAX_CHARS = 500; // matches MAX_QUESTION_CHARS in app/guardrails.py
 
 interface ChatInputProps {
-  enabled: boolean; // false when no document is loaded
+  enabled: boolean; // false until the source is ready
   busy: boolean; // true while waiting for an answer
+  placeholder: string;
+  hint: string; // shown under the box: why it is disabled, or how to use it
   onSend: (question: string) => void;
 }
 
-export default function ChatInput({ enabled, busy, onSend }: ChatInputProps) {
+export default function ChatInput({ enabled, busy, placeholder, hint, onSend }: ChatInputProps) {
   const [value, setValue] = useState('');
   const box = useRef<HTMLTextAreaElement>(null);
+  const hadFocus = useRef(false);
 
   // Grow the box with the text, up to a limit, then scroll inside it.
   useEffect(() => {
@@ -26,19 +31,31 @@ export default function ChatInput({ enabled, busy, onSend }: ChatInputProps) {
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, [value]);
 
+  // A disabled box loses focus. Give it back when the answer arrives, so the
+  // user can keep typing without reaching for the mouse.
+  useEffect(() => {
+    if (!busy && enabled && hadFocus.current) {
+      box.current?.focus();
+      hadFocus.current = false;
+    }
+  }, [busy, enabled]);
+
   const canSend = enabled && !busy && value.trim().length > 0;
 
   const send = () => {
     if (!canSend) return;
+    hadFocus.current = document.activeElement === box.current;
     onSend(value.trim());
     setValue('');
   };
 
   return (
-    <div className="shrink-0 border-t border-line bg-surface p-3 sm:p-4">
-      <div className="flex items-end gap-2 rounded-xl border border-line-strong bg-canvas p-2 focus-within:border-fg">
+    // On phones the box sticks to the bottom of the screen while the conversation is in view,
+    // and keeps clear of the home bar. From md up it is simply the bottom of the panel.
+    <div className="sticky bottom-0 z-20 shrink-0 rounded-b-xl border-t border-line bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4 sm:pb-[max(1rem,env(safe-area-inset-bottom))] md:static">
+      <div className="flex items-end gap-2 rounded-xl border border-line-strong bg-canvas p-2 focus-within:border-fg focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-fg">
         <label htmlFor="question" className="sr-only">
-          Ask a question about your document
+          Your question
         </label>
         <textarea
           id="question"
@@ -46,7 +63,8 @@ export default function ChatInput({ enabled, busy, onSend }: ChatInputProps) {
           rows={1}
           value={value}
           maxLength={MAX_CHARS}
-          disabled={!enabled}
+          disabled={!enabled || busy}
+          aria-describedby="question-hint"
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => {
             // isComposing: do not send while the user is still choosing
@@ -56,22 +74,21 @@ export default function ChatInput({ enabled, busy, onSend }: ChatInputProps) {
               send();
             }
           }}
-          placeholder={enabled ? 'Ask a question about your document' : 'Upload a PDF to start'}
-          className="max-h-40 min-h-[40px] flex-1 resize-none bg-transparent px-2 py-2 text-sm leading-6 text-fg placeholder:text-fg-muted focus:outline-none disabled:cursor-not-allowed"
+          placeholder={placeholder}
+          className="max-h-40 min-h-[44px] flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-6 sm:text-sm text-fg placeholder:text-fg-muted focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
         />
         <button
           type="button"
           onClick={send}
           disabled={!canSend}
-          aria-label={busy ? 'Waiting for the answer' : 'Send question'}
-          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-fg px-4 text-sm font-medium text-inverse transition-colors hover:bg-fg/85 disabled:cursor-not-allowed disabled:bg-raised disabled:text-fg-muted"
+          className="inline-flex h-11 shrink-0 items-center gap-2 rounded-lg bg-fg px-4 text-sm font-medium text-inverse transition-colors hover:bg-fg/85 disabled:cursor-not-allowed disabled:bg-raised disabled:text-fg-muted"
         >
           {busy ? <SpinnerIcon className="h-4 w-4" /> : <SendIcon className="h-4 w-4" />}
-          <span className="hidden sm:inline">Ask</span>
+          Ask
         </button>
       </div>
-      <p className="mt-2 hidden px-1 text-xs text-fg-muted sm:block">
-        Enter to send, Shift + Enter for a new line
+      <p id="question-hint" className="mt-2 px-1 text-xs text-fg-muted">
+        {hint}
       </p>
     </div>
   );

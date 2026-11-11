@@ -36,6 +36,11 @@ body {
   height: 100%;
 }
 
+/* The nav is sticky: leave room for it when jumping to an anchor. */
+html {
+  scroll-padding-top: 5rem;
+}
+
 body {
   background: rgb(var(--color-canvas));
   color: rgb(var(--color-fg));
@@ -61,11 +66,14 @@ body {
 
 /*
   Styles for rendered Markdown inside an answer (see components/Markdown.tsx).
-  We do not use the typography plugin, so the few elements Gemini produces
-  (paragraphs, bold, lists, inline code) are styled here by hand.
+  We do not use the typography plugin: the few elements the model produces
+  (paragraphs, bold labels, lists, tables, inline code) are styled here by hand.
 */
+.md {
+  overflow-wrap: anywhere;
+}
 .md > * + * {
-  margin-top: 0.75rem;
+  margin-top: 0.85rem;
 }
 .md p {
   line-height: 1.7;
@@ -76,7 +84,7 @@ body {
 }
 .md ul,
 .md ol {
-  padding-left: 1.25rem;
+  padding-left: 1.4rem;
 }
 .md ul {
   list-style: disc;
@@ -86,9 +94,17 @@ body {
 }
 .md li {
   line-height: 1.7;
+  padding-left: 0.15rem;
 }
 .md li + li {
-  margin-top: 0.25rem;
+  margin-top: 0.4rem;
+}
+.md li > p {
+  margin: 0;
+}
+.md li > ul,
+.md li > ol {
+  margin-top: 0.4rem;
 }
 .md li::marker {
   color: rgb(var(--color-fg-muted));
@@ -111,6 +127,86 @@ body {
 .md h4 {
   font-weight: 600;
   line-height: 1.4;
+  color: rgb(var(--color-fg));
+}
+.md h1,
+.md h2 {
+  font-size: 1.1em;
+}
+.md hr {
+  border: 0;
+  border-top: 1px solid rgb(var(--color-line));
+}
+.md blockquote {
+  border-left: 2px solid rgb(var(--color-line-strong));
+  padding-left: 1rem;
+  color: rgb(var(--color-fg-soft));
+}
+/* Tables: scroll sideways in their own box on narrow screens. */
+.md-table {
+  overflow-x: auto;
+  border: 1px solid rgb(var(--color-line));
+  border-radius: 0.75rem;
+  -webkit-overflow-scrolling: touch;
+}
+.md-table table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9em;
+}
+.md-table th,
+.md-table td {
+  padding: 0.55rem 0.85rem;
+  min-width: 8rem;
+  max-width: 22rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid rgb(var(--color-line));
+}
+.md-table th {
+  font-weight: 600;
+  color: rgb(var(--color-fg));
+  background: rgb(var(--color-raised));
+  white-space: nowrap;
+}
+.md-table tr:last-child td {
+  border-bottom: 0;
+}
+
+/*
+  Loading skeleton. A flat block with a soft band sweeping across it.
+  The band is the only gradient in the app, and it exists to show "still working".
+*/
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: rgb(var(--color-raised));
+  border-radius: 0.5rem;
+}
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(var(--color-header) / 0.85), transparent);
+  animation: sweep 1.6s infinite ease-in-out;
+}
+
+/* "Skip to content" link: invisible until a keyboard user tabs to it. */
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  z-index: 60;
+  border-radius: 0.5rem;
+  background: rgb(var(--color-fg));
+  color: rgb(var(--color-inverse));
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.skip-link:focus {
+  top: 0.75rem;
 }
 
 /* Respect users who ask their system to reduce motion. */

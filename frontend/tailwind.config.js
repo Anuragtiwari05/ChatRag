@@ -5,6 +5,9 @@
 //
 // "rgb(var(--x) / <alpha-value>)" lets Tailwind still support opacity
 // modifiers such as bg-surface/60.
+//
+// The palette is the app's original one. This file adds no colours: it only
+// adds a type scale, one stronger shadow and two animations.
 
 const token = (name) => `rgb(var(--${name}) / <alpha-value>)`;
 
@@ -31,22 +34,34 @@ module.exports = {
         sans: ['var(--font-geist-sans)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         mono: ['var(--font-geist-mono)', 'ui-monospace', 'monospace'],
       },
+      // The type scale. Everything else uses Tailwind's text-sm / text-base / text-xs.
+      fontSize: {
+        display: [
+          'clamp(2.25rem, 1.2rem + 4.2vw, 3.75rem)',
+          { lineHeight: '1.04', letterSpacing: '-0.035em', fontWeight: '600' },
+        ],
+        title: ['1.5rem', { lineHeight: '1.25', letterSpacing: '-0.02em', fontWeight: '600' }],
+        lead: ['1.1875rem', { lineHeight: '1.55', letterSpacing: '-0.005em' }],
+      },
       boxShadow: {
         card: '0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px rgba(0, 0, 0, 0.35)',
+        // Only the home cards use this one, when they lift on hover.
+        lift: '0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 22px 48px rgba(0, 0, 0, 0.55)',
       },
       keyframes: {
-        rise: {
-          from: { opacity: '0', transform: 'translateY(6px)' },
-          to: { opacity: '1', transform: 'translateY(0)' },
-        },
         dot: {
           '0%, 80%, 100%': { opacity: '0.25' },
           '40%': { opacity: '1' },
         },
+        // The shimmer on loading skeletons: a soft band sweeping left to right.
+        sweep: {
+          '0%': { transform: 'translateX(-100%)' },
+          '100%': { transform: 'translateX(100%)' },
+        },
       },
       animation: {
-        rise: 'rise 180ms ease-out both',
         dot: 'dot 1.2s infinite ease-in-out',
+        sweep: 'sweep 1.6s infinite ease-in-out',
       },
     },
   },

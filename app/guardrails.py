@@ -1,7 +1,7 @@
 # guardrails.py
 # Job of this file: safety checks around the LLM.
 #   check_input  runs BEFORE retrieval: blocks bad or malicious questions.
-#   check_output runs AFTER Gemini answers: blocks answers not backed by the PDF.
+#   check_output runs AFTER Gemini answers: blocks answers not backed by the source.
 
 import json
 import logging
@@ -78,7 +78,7 @@ def check_input(question: str) -> dict[str, Any]:
         if pattern.search(question):
             return blocked(
                 "prompt_injection",
-                "I can only answer questions about the uploaded document.",
+                "I can only answer questions about the content you loaded.",
             )
 
     return {"allowed": True, "reason": None, "message": None}
@@ -86,8 +86,9 @@ def check_input(question: str) -> dict[str, Any]:
 
 # ======================= OUTPUT GUARDRAIL =======================
 
-# The exact refusal line from the system prompt. No need to judge a refusal.
-REFUSAL_TEXT = "I could not find that in the document."
+# Every refusal starts like this ("... in the document", "... in the video").
+# See the system prompt in answerer.py. No need to judge a refusal.
+REFUSAL_PREFIX = "I could not find that in the"
 
 
 def build_judge_prompt(question: str, answer: str, context: str) -> str:
@@ -97,7 +98,7 @@ def build_judge_prompt(question: str, answer: str, context: str) -> str:
     return f"""You are a strict fact checker for a document question answering app.
 
 Check whether every factual claim in the ANSWER is supported by the CONTEXT.
-Ignore page citations like (page 4) when judging, only judge the facts.
+Ignore location citations like (Page 4), (12:30), (Section 3) or (summary) when judging, only judge the facts.
 
 CONTEXT:
 {context}
@@ -122,21 +123,22 @@ def check_output(
     question: str,
     answer: str,
     context: str,
-    context_pages: list[int],
-    cited_pages: list[int],
+    context_locations: list[str],
+    cited_locations: list[str],
 ) -> dict[str, Any]:
     """
     Returns {"allowed": bool, "verdict": str, "reason": str, "bad_citations": list}.
+    Locations are labels such as "Page 4", "12:30" or "Section 3".
     Only "unsupported" answers are blocked. "partial" is allowed through,
     because rule 5 of the system prompt asks for partial answers on purpose.
     """
 
     # Refusals are already safe, skip the extra Gemini call
-    if answer.strip().startswith(REFUSAL_TEXT):
+    if answer.strip().startswith(REFUSAL_PREFIX):
         return {"allowed": True, "verdict": "refusal", "reason": "", "bad_citations": []}
 
-    # Check 1 (free): pages the answer cites but that were never in the context
-    bad_citations = [p for p in cited_pages if p not in context_pages]
+    # Check 1 (free): locations the answer cites but that were never in the context
+    bad_citations = [loc for loc in cited_locations if loc not in context_locations]
 
     # Check 2: ask a second Gemini call to judge the answer
     try:

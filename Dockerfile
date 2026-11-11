@@ -38,4 +38,5 @@ ENV PORT=8000
 EXPOSE 8000
 
 # `sh -c` lets the shell fill in ${PORT} when the container starts.
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT}"]
+# --proxy-headers makes redirects (like /pdf -> /pdf/) keep https behind Render's proxy.
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT} --proxy-headers --forwarded-allow-ips='*'"]

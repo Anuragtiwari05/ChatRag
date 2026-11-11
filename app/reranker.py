@@ -36,7 +36,7 @@ client = cohere.ClientV2(
     max_retries=0,
 )
 
-# A hit from the retriever: {"text", "page", "distance"}
+# A hit from the retriever: {"text", "location", "distance"}
 Hit = dict[str, Any]
 
 # Errors that are worth retrying because they usually go away by themselves:
@@ -98,12 +98,12 @@ def rerank(question: str, hits: list[Hit], top_k: int = TOP_K) -> list[Hit]:
     reranked = []
     for item in response.results:
         # item.index points back into the list we sent, which is how we recover
-        # the page number and distance. Cohere only ever saw the raw text and
-        # knows nothing about pages, so that mapping has to happen here.
+        # the location and distance. Cohere only ever saw the raw text and
+        # knows nothing about pages or timestamps, so that mapping has to happen here.
         original = hits[item.index]
         reranked.append({
             "text": original["text"],
-            "page": original["page"],
+            "location": original["location"],
             "distance": original["distance"],
             "rerank_score": item.relevance_score,
             "original_rank": item.index + 1,   # where it ranked BEFORE reranking

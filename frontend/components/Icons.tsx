@@ -85,3 +85,61 @@ export function SparkIcon({ className = '' }: IconProps) {
     </svg>
   );
 }
+
+export function ArrowRightIcon({ className = '' }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M5 12h14m0 0-6-6m6 6-6 6" />
+    </svg>
+  );
+}
+
+export function ArrowUpRightIcon({ className = '' }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M7 17 17 7m0 0H8m9 0v9" />
+    </svg>
+  );
+}
+
+export function CheckIcon({ className = '' }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </svg>
+  );
+}
+
+export function CopyIcon({ className = '' }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <rect x="8.5" y="8.5" width="11" height="11" rx="2" />
+      <path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5" />
+    </svg>
+  );
+}
+
+export function LinkIcon({ className = '' }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+      <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+    </svg>
+  );
+}
+
+export function PlayIcon({ className = '' }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M8 5.5v13l11-6.5z" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function ChevronDownIcon({ className = '' }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}

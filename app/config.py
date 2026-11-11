@@ -84,4 +84,25 @@ TOP_K = 5         # how many survive reranking and reach the LLM
 # ---- Where Chroma keeps its data ----
 
 CHROMA_PATH = "./chroma_db"      # folder on disk, created automatically on first run
-COLLECTION_NAME = "pdf_chunks"   # like a table name inside that folder
+
+# One collection per source, so loading a video never wipes the PDF.
+SOURCES = ("pdf", "youtube", "article")
+COLLECTION_NAMES = {"pdf": "pdf", "youtube": "youtube", "article": "article"}
+
+# ---- YouTube and article ingestion ----
+
+# Summarizing a video sends it to Gemini, which can take 30 to 90 seconds.
+# The normal 60 second timeout would cut that off, so ingestion has its own.
+INGEST_TIMEOUT_SECONDS = 170
+
+MAX_VIDEO_SECONDS = 60 * 60       # videos longer than 60 minutes are rejected
+MAX_ARTICLE_CHARS = 100_000       # longer articles are cut here (about 16,000 words)
+SUMMARY_INPUT_CHARS = 60_000      # how much article text is sent to the summary call
+PDF_SUMMARY_CHARS = 300_000       # how much PDF text is sent to the summary call (about 75,000 tokens)
+MAX_PAGE_BYTES = 3 * 1024 * 1024  # largest web page we download, protects the 512 MB instance
+FETCH_TIMEOUT_SECONDS = 15
+
+# Video transcripts are cut into smaller chunks than PDF pages, so a citation
+# like (12:30) points to within about a minute of speech.
+VIDEO_CHUNK_SIZE = 150
+VIDEO_CHUNK_OVERLAP = 30
