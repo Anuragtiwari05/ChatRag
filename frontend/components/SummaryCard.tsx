@@ -11,7 +11,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUpRightIcon, CheckIcon, ChevronDownIcon, CopyIcon } from './Icons';
+import LanguageSelect from './LanguageSelect';
 import type { Summary } from '../lib/api';
+import type { Language } from '../lib/languages';
 import type { Source } from '../lib/sources';
 import { timeToSeconds, videoLinkAt } from '../lib/youtube';
 
@@ -21,6 +23,7 @@ interface SummaryCardProps {
   url: string | null; // the video address (YouTube only)
   askDisabled: boolean;
   onAsk: (question: string) => void;
+  onLanguageChange: (language: Language) => void; // rewrites the summary in that language
 }
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -255,7 +258,14 @@ function Outline({ source, summary, url }: { source: Source; summary: Summary; u
   );
 }
 
-export default function SummaryCard({ source, summary, url, askDisabled, onAsk }: SummaryCardProps) {
+export default function SummaryCard({
+  source,
+  summary,
+  url,
+  askDisabled,
+  onAsk,
+  onLanguageChange,
+}: SummaryCardProps) {
   return (
     <motion.article
       initial="hidden"
@@ -265,9 +275,22 @@ export default function SummaryCard({ source, summary, url, askDisabled, onAsk }
       className="divide-y divide-line rounded-2xl border border-line bg-surface px-4 sm:px-8"
     >
       {/* 1. Title and details */}
-      <motion.header variants={part} className="py-6">
-        <h2 className="text-title break-words">{summary.title}</h2>
-        {summary.meta && <p className="mt-1.5 break-words text-sm text-fg-soft">{summary.meta}</p>}
+      <motion.header
+        variants={part}
+        className="flex flex-col gap-4 py-6 sm:flex-row sm:items-start sm:justify-between"
+      >
+        <div className="min-w-0">
+          <h2 className="text-title break-words">{summary.title}</h2>
+          {summary.meta && <p className="mt-1.5 break-words text-sm text-fg-soft">{summary.meta}</p>}
+        </div>
+        {/* Picking another language rewrites the whole summary (the loading animation shows). */}
+        <LanguageSelect
+          value={summary.language ?? 'auto'}
+          onChange={onLanguageChange}
+          label="Summary language"
+          title="Rewrite this summary in another language"
+          className="self-start"
+        />
       </motion.header>
 
       {/* 2. TL;DR: the largest text in the card */}

@@ -8,7 +8,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ApiError, getStatus, summarizePdf, uploadPdf } from '../lib/api';
+import { ApiError, getStatus, summarizeLoaded, uploadPdf } from '../lib/api';
+import type { Language } from '../lib/languages';
 import { useSource } from './SourcesProvider';
 import UploadZone, { type UploadStage } from './UploadZone';
 import ChatPanel from './ChatPanel';
@@ -105,17 +106,28 @@ export default function PdfView() {
   );
 
   // The summary is optional: chat works without it. It is written from the loaded PDF.
-  const summarize = useCallback(async () => {
-    setSummaryError(null);
-    setSummarizing(true);
-    try {
-      setSummary(await summarizePdf());
-    } catch (e) {
-      setSummaryError(e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
-    } finally {
-      setSummarizing(false);
-    }
-  }, [setSummary]);
+  // Also used to rewrite an existing summary when its language is changed on the card.
+  const summarize = useCallback(
+    async (language: Language) => {
+      setSummaryError(null);
+      setSummarizing(true);
+      try {
+        setSummary(await summarizeLoaded('pdf', language));
+      } catch (e) {
+        setSummaryError(e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
+      } finally {
+        setSummarizing(false);
+      }
+    },
+    [setSummary],
+  );
+
+  // The language picked on the summary card also becomes the chat's reply language.
+  const changeSummaryLanguage = (next: Language) => {
+    if (summarizing) return;
+    pdf.setLanguage(next);
+    summarize(next);
+  };
 
   const askFromChip = (question: string) => {
     pdf.send(question);
@@ -140,7 +152,7 @@ export default function PdfView() {
           fileName={busy ? name : pdf.title}
           meta={pdf.meta}
           onFile={handleFile}
-          onSummarize={pdf.loaded && !pdf.summary && !busy ? summarize : undefined}
+          onSummarize={pdf.loaded && !pdf.summary && !busy ? () => summarize(pdf.language) : undefined}
           summarizing={summarizing}
         />
         <AnimatePresence>
@@ -164,7 +176,7 @@ export default function PdfView() {
 
       {/* The loader and the summary swap places. Nothing shows until Summarize is pressed. */}
       <div className={summarizing || pdf.summary || summaryError ? 'mt-8' : ''}>
-        {summaryError && !summarizing && <Alert onRetry={summarize}>{summaryError}</Alert>}
+        {summaryError && !summarizing && <Alert onRetry={() => summarize(pdf.summary?.language ?? pdf.language)}>{summaryError}</Alert>}
         <AnimatePresence mode="wait" initial={false}>
           {summarizing ? (
             <motion.div
@@ -186,6 +198,7 @@ export default function PdfView() {
                 url={null}
                 askDisabled={pdf.asking}
                 onAsk={askFromChip}
+                onLanguageChange={changeSummaryLanguage}
               />
             </motion.div>
           ) : null}

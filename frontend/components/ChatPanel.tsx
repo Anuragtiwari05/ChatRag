@@ -33,7 +33,7 @@ export default function ChatPanel({
   emptyTitle,
   emptyText,
 }: ChatPanelProps) {
-  const { messages, asking, send, url } = useSource(source);
+  const { messages, asking, send, stop, url, language, setLanguage } = useSource(source);
   const scroller = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const firstRun = useRef(true);
@@ -110,7 +110,10 @@ export default function ChatPanel({
         busy={asking}
         placeholder={placeholder}
         hint={enabled ? 'Enter to send, Shift + Enter for a new line' : disabledHint}
+        language={language}
+        onLanguage={setLanguage}
         onSend={(q) => send(q)}
+        onStop={stop}
       />
     </section>
   );

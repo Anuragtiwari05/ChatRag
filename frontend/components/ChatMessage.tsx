@@ -3,8 +3,10 @@
 // ChatMessage.tsx
 // One message in the conversation. A message is one of:
 //   - the user's question: a white bubble on the right
-//   - a pending answer: three pulsing dots
-//   - an answer: plain text on the left (no bubble), with citation pills under it
+//   - a pending answer: three pulsing dots, until the first words arrive
+//   - an answer: plain text on the left (no bubble). While it is being written it grows word
+//     by word with a blinking cursor; when it is done, citation pills pop in under it
+//   - a stopped answer: whatever arrived before Stop, marked "Stopped"
 //   - a "not in the source" answer: a calm dashed note, not an error
 //   - an error: with a Try again button
 
@@ -91,11 +93,25 @@ export default function ChatMessage({ message, source, videoUrl, onRetry }: Chat
   // ---------- Assistant messages ----------
   // "Not in the source" is recognised two ways: the backend flag, and the refusal sentence.
   const notFound = message.rejected || message.text.startsWith('I could not find that in the');
+  const streaming = message.status === 'streaming';
+
+  // Which look the message has. When this changes, the old look fades out and the new one
+  // fades in (so a streamed answer that fails the guardrail is swapped out smoothly).
+  // Pending dots -> the first words -> the finished answer: "answer" stays the same view,
+  // so the text keeps growing in place instead of being redrawn.
+  let view: 'pending' | 'error' | 'stopped' | 'notfound' | 'answer';
+  if (message.status === 'pending') view = 'pending';
+  else if (message.status === 'error') view = 'error';
+  else if (message.stopped && !message.text.trim()) view = 'stopped';
+  else if (message.status === 'done' && notFound) view = 'notfound';
+  else view = 'answer';
 
   let body: React.ReactNode;
-  if (message.status === 'pending') {
+  if (view === 'pending') {
     body = <TypingIndicator />;
-  } else if (message.status === 'error') {
+  } else if (view === 'stopped') {
+    body = <p className="text-sm italic text-fg-muted">Stopped.</p>;
+  } else if (view === 'error') {
     body = (
       <div className="flex flex-col items-start gap-3 rounded-xl border border-line-strong px-4 py-3">
         <p className="flex items-start gap-2 text-sm text-fg">
@@ -112,7 +128,7 @@ export default function ChatMessage({ message, source, videoUrl, onRetry }: Chat
         </button>
       </div>
     );
-  } else if (notFound) {
+  } else if (view === 'notfound') {
     // Not in the source: a quiet dashed note. This is a normal outcome, not a failure.
     body = (
       <div className="flex items-start gap-2.5 rounded-xl border border-dashed border-line-strong px-4 py-3 text-sm text-fg-soft">
@@ -124,20 +140,22 @@ export default function ChatMessage({ message, source, videoUrl, onRetry }: Chat
     body = (
       <>
         <div className="text-[15px] text-fg">
-          <Markdown text={message.text} />
+          <Markdown text={message.text} streaming={streaming} />
         </div>
-        {message.sources && message.sources.length > 0 && (
+        {message.stopped && <p className="mt-2 text-xs italic text-fg-muted">Stopped.</p>}
+        {/* The pills arrive only once the answer has passed the guardrail, and pop in one by one. */}
+        {!streaming && message.sources && message.sources.length > 0 && (
           <motion.ul
             aria-label="Sources"
             className="mt-3 flex flex-wrap items-center gap-2"
             initial="hidden"
             animate="show"
-            variants={{ show: { transition: { staggerChildren: 0.06, delayChildren: 0.2 } } }}
+            variants={{ show: { transition: { staggerChildren: 0.06, delayChildren: 0.15 } } }}
           >
             {message.sources.map((s) => (
               <motion.li
                 key={s.location}
-                variants={{ hidden: { opacity: 0, scale: 0.9 }, show: { opacity: 1, scale: 1 } }}
+                variants={{ hidden: { opacity: 0, scale: 0.9, y: 4 }, show: { opacity: 1, scale: 1, y: 0 } }}
               >
                 <Citation location={s.location} source={source} videoUrl={videoUrl} />
               </motion.li>
@@ -151,10 +169,9 @@ export default function ChatMessage({ message, source, videoUrl, onRetry }: Chat
   return (
     <div className="flex justify-start">
       <div className="w-full max-w-[94%] sm:max-w-[88%]">
-        {/* The dots leave, then the answer fades up from a slight blur. */}
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
-            key={message.status}
+            key={view}
             initial={{ opacity: 0, y: 6, filter: 'blur(4px)' }}
             animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
             exit={{ opacity: 0, transition: { duration: 0.1 } }}

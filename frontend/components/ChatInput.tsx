@@ -3,22 +3,38 @@
 // ChatInput.tsx
 // The message box fixed at the bottom of the chat panel.
 // Enter sends, Shift + Enter adds a new line. The box grows with the text.
-// It is disabled while a request is in flight, so a question can never be sent twice.
+// While an answer is being written the box is disabled (a question can never be sent
+// twice) and the Ask button becomes a Stop button that cuts the answer short.
+// Under the box: a hint on the left, the reply language picker on the right.
 
 import { useEffect, useRef, useState } from 'react';
-import { SendIcon, SpinnerIcon } from './Icons';
+import LanguageSelect from './LanguageSelect';
+import { SendIcon, StopIcon } from './Icons';
+import type { Language } from '../lib/languages';
 
 const MAX_CHARS = 500; // matches MAX_QUESTION_CHARS in app/guardrails.py
 
 interface ChatInputProps {
   enabled: boolean; // false until the source is ready
-  busy: boolean; // true while waiting for an answer
+  busy: boolean; // true while an answer is on its way
   placeholder: string;
   hint: string; // shown under the box: why it is disabled, or how to use it
+  language: Language;
+  onLanguage: (language: Language) => void;
   onSend: (question: string) => void;
+  onStop: () => void;
 }
 
-export default function ChatInput({ enabled, busy, placeholder, hint, onSend }: ChatInputProps) {
+export default function ChatInput({
+  enabled,
+  busy,
+  placeholder,
+  hint,
+  language,
+  onLanguage,
+  onSend,
+  onStop,
+}: ChatInputProps) {
   const [value, setValue] = useState('');
   const box = useRef<HTMLTextAreaElement>(null);
   const hadFocus = useRef(false);
@@ -75,21 +91,36 @@ export default function ChatInput({ enabled, busy, placeholder, hint, onSend }: 
             }
           }}
           placeholder={placeholder}
-          className="max-h-40 min-h-[44px] flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-6 sm:text-sm text-fg placeholder:text-fg-muted focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+          className="max-h-40 min-h-[44px] flex-1 resize-none bg-transparent px-2 py-2.5 text-base leading-6 text-fg placeholder:text-fg-muted focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
         />
-        <button
-          type="button"
-          onClick={send}
-          disabled={!canSend}
-          className="inline-flex h-11 shrink-0 items-center gap-2 rounded-lg bg-fg px-4 text-sm font-medium text-inverse transition-colors hover:bg-fg/85 disabled:cursor-not-allowed disabled:bg-raised disabled:text-fg-muted"
-        >
-          {busy ? <SpinnerIcon className="h-4 w-4" /> : <SendIcon className="h-4 w-4" />}
-          Ask
-        </button>
+        {busy ? (
+          <button
+            type="button"
+            onClick={onStop}
+            className="inline-flex h-11 shrink-0 items-center gap-2 rounded-lg border border-line-strong bg-raised px-4 text-sm font-medium text-fg transition-colors hover:bg-header"
+          >
+            <StopIcon className="h-4 w-4" />
+            Stop
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={send}
+            disabled={!canSend}
+            className="inline-flex h-11 shrink-0 items-center gap-2 rounded-lg bg-fg px-4 text-sm font-medium text-inverse transition-colors hover:bg-fg/85 disabled:cursor-not-allowed disabled:bg-raised disabled:text-fg-muted"
+          >
+            <SendIcon className="h-4 w-4" />
+            Ask
+          </button>
+        )}
       </div>
-      <p id="question-hint" className="mt-2 px-1 text-xs text-fg-muted">
-        {hint}
-      </p>
+
+      <div className="mt-2 flex items-center justify-between gap-3">
+        <p id="question-hint" className="min-w-0 flex-1 px-1 text-xs text-fg-muted">
+          {hint}
+        </p>
+        <LanguageSelect value={language} onChange={onLanguage} label="Reply language" />
+      </div>
     </div>
   );
 }

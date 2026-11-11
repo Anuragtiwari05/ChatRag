@@ -6,6 +6,7 @@
 #
 # Start it with:  uvicorn app.main:app --port 8000
 
+import asyncio
 import json
 import logging
 import os
@@ -15,21 +16,25 @@ import threading
 from pathlib import Path
 from typing import Any, Literal
 
+from google.genai import errors as genai_errors
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.types import Scope
 from pydantic import BaseModel
 
 # config is imported through these modules. It checks the API keys and fails
 # at startup with a clear message if GEMINI_API_KEY or COHERE_API_KEY is missing.
-from app.answerer import answer_question
+from app.answerer import answer_question, answer_question_stream
 from app.article import ingest_article
 from app.chunker import chunk_pages
 from app.embedder import embed_chunks
 from app.errors import IngestError
+from app.i18n import Language
+from app.language import detect_document_language
+from app.loaded_summary import summarize_loaded
 from app.locations import SOURCE_NOUN
 from app.pdf_reader import read_pdf
-from app.pdf_summary import summarize_loaded_pdf
 from app.store import clear_source, get_source_info, store_chunks
 from app.youtube import ingest_youtube
 
@@ -72,20 +77,23 @@ class FrontendFiles(StaticFiles):
 
 
 class AskRequest(BaseModel):
-    """The JSON body of POST /api/ask."""
+    """The JSON body of POST /api/ask and POST /api/ask/stream."""
     question: str
     source: Source = "pdf"
+    language: Language = "auto"   # "auto" replies in the language the question is written in
 
 
 class SummarizeRequest(BaseModel):
     """The JSON body of POST /api/summarize."""
-    source: Literal["pdf"]
+    source: Source
+    language: Language = "auto"   # "auto" writes the summary in the source's own language
 
 
 class IngestRequest(BaseModel):
     """The JSON body of POST /api/ingest-url."""
     url: str
     source: Literal["youtube", "article"]
+    language: Language = "auto"
 
 
 def save_upload_to_temp(file: UploadFile) -> str:
@@ -122,6 +130,10 @@ def index_chunks(source: str, chunks: list[dict[str, Any]], doc_meta: dict[str, 
     """
     clear_source(source)
     count = 0
+    # The document's language is worked out once, here, and stored with every chunk.
+    # Questions in another language are rewritten into it before searching.
+    sample = " ".join(c["text"] for c in chunks[:3])
+    doc_meta = {**doc_meta, "language": detect_document_language(sample)}
     try:
         for i in range(0, len(chunks), EMBED_BATCH):
             batch = embed_chunks(chunks[i:i + EMBED_BATCH])
@@ -195,7 +207,7 @@ def ingest_url(body: IngestRequest) -> dict[str, Any]:
 
     try:
         ingest = ingest_youtube if body.source == "youtube" else ingest_article
-        result = ingest(url)
+        result = ingest(url, body.language)
 
         index_chunks(
             body.source,
@@ -224,16 +236,20 @@ def ingest_url(body: IngestRequest) -> dict[str, Any]:
 
 @app.post("/api/summarize")
 def summarize(body: SummarizeRequest) -> dict[str, Any]:
-    """Writes the optional summary of the PDF that is already loaded. Chat works without it."""
+    """
+    Writes the summary of what is already loaded, in the chosen language. For a PDF this is
+    the Summarize button (chat works without it). For a video or article it is how a summary
+    is rewritten in another language, without downloading or watching anything again.
+    """
     lock = BUSY_LOCKS[body.source]
     if not lock.acquire(blocking=False):
         raise HTTPException(status_code=429, detail=BUSY_MESSAGE)
     try:
-        return summarize_loaded_pdf()
+        return summarize_loaded(body.source, body.language)
     except IngestError as e:
         raise HTTPException(status_code=e.status_code, detail=e.message)
     except Exception:
-        logger.exception("PDF summary failed")
+        logger.exception("Summary failed")
         raise HTTPException(
             status_code=500,
             detail="Something went wrong while summarizing. Try again in a moment.",
@@ -258,16 +274,105 @@ def ask(body: AskRequest) -> dict[str, Any]:
         )
 
     try:
-        result = answer_question(question, source=body.source)
+        result = answer_question(question, source=body.source, language=body.language)
     except Exception as e:
         logger.exception("Answering failed")
-        raise HTTPException(status_code=500, detail=str(e))
+        message = answer_error_message(e)
+        raise HTTPException(status_code=429 if message == RATE_LIMITED else 500, detail=message)
 
     return {
         "answer": result["answer"],
         "sources": result["sources"],
         "rejected": result["rejected"],
     }
+
+
+RATE_LIMITED = "Gemini is getting too many requests right now. Wait a minute and try again."
+ANSWER_FAILED = "The answer could not be generated. Please try again."
+
+
+def answer_error_message(e: Exception) -> str:
+    """The message shown when generating an answer fails: say what to do for a rate limit."""
+    if isinstance(e, genai_errors.ClientError) and e.code == 429:
+        return RATE_LIMITED
+    return ANSWER_FAILED
+
+
+def sse(kind: str, data: dict[str, Any]) -> str:
+    """One Server-Sent Event: an event name and a JSON payload, ended by a blank line."""
+    return f"event: {kind}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+@app.post("/api/ask/stream")
+async def ask_stream(body: AskRequest):
+    """
+    Like /api/ask, but the answer arrives piece by piece as Server-Sent Events:
+      token    {"text"}                         a piece of the answer
+      done     {"answer", "sources", "rejected": false}   the answer passed the guardrail
+      replace  {"answer", "sources", "rejected": true}    it did not: show this instead
+      error    {"message"}                      something failed
+    If the question is blocked or nothing relevant is found, nothing is streamed: the
+    reply is plain JSON, exactly like /api/ask.
+
+    The whole job runs in one background thread (so tracing and the guardrails behave as
+    they do for a normal answer) and hands events to this function through a queue.
+    """
+    question = body.question.strip()
+    if not question:
+        raise HTTPException(status_code=400, detail="Question must not be empty.")
+
+    if await asyncio.to_thread(get_source_info, body.source) is None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"No {SOURCE_NOUN[body.source]} is loaded. Load one first.",
+        )
+
+    loop = asyncio.get_running_loop()
+    events: asyncio.Queue[tuple[str, dict[str, Any] | None]] = asyncio.Queue()
+    stop = threading.Event()   # set when the browser goes away or the user presses Stop
+
+    def emit(kind: str, data: dict[str, Any] | None) -> None:
+        loop.call_soon_threadsafe(events.put_nowait, (kind, data))
+
+    def work() -> None:
+        try:
+            answer_question_stream(question, body.source, body.language, emit, stop.is_set)
+        except Exception as e:
+            logger.exception("Streaming answer failed")
+            emit("error", {"message": answer_error_message(e)})
+        finally:
+            emit("end", None)
+
+    threading.Thread(target=work, daemon=True).start()
+
+    kind, data = await events.get()   # the first event decides what kind of reply this is
+    if kind == "rejected":
+        stop.set()
+        return JSONResponse({"answer": data["answer"], "sources": [], "rejected": True})
+    if kind in ("error", "end"):
+        stop.set()
+        message = (data or {}).get("message", ANSWER_FAILED)
+        raise HTTPException(status_code=429 if message == RATE_LIMITED else 500, detail=message)
+
+    async def stream():
+        try:
+            yield sse(kind, data or {})
+            while True:
+                kind_, data_ = await events.get()
+                if kind_ == "end":
+                    break
+                yield sse(kind_, data_ or {})
+        finally:
+            stop.set()   # the browser disconnected: stop asking Gemini for more
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",   # tells proxies (nginx, Render) not to hold the stream back
+        },
+    )
 
 
 @app.get("/api/status")
@@ -297,6 +402,7 @@ def status(source: Source = "pdf") -> dict[str, Any]:
     return {
         "has_document": True,
         "chunk_count": info["chunk_count"],
+        "language": info["language"],
         "title": info["title"],
         "meta": info["meta"] or None,
         "url": info["url"],

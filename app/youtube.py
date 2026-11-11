@@ -153,7 +153,7 @@ def parse_transcript(text: str) -> list[tuple[int, str]]:
 
 
 @observe(name="ingest-youtube", capture_input=False, capture_output=False)
-def ingest_youtube(url: str) -> Ingested:
+def ingest_youtube(url: str, language: str = "auto") -> Ingested:
     video_id = parse_video_id(url)
     if not video_id:
         raise IngestError(NOT_A_VIDEO, 400)
@@ -194,12 +194,13 @@ def ingest_youtube(url: str) -> Ingested:
 
     # Step 2: the summary, written from the transcript text.
     transcript_for_summary = "\n".join(f"[{time_label(s)}] {t}" for s, t in lines)
-    raw = summarize_text("youtube", transcript_for_summary, info["title"])
+    raw = summarize_text("youtube", transcript_for_summary, info["title"], language=language)
 
     channel = info["channel"]
     meta = " · ".join(p for p in (channel, time_label(length)) if p)
     summary = clean_summary(
-        raw, source="youtube", title=info["title"], meta=meta, max_seconds=length + 30
+        raw, source="youtube", title=info["title"], meta=meta, max_seconds=length + 30,
+        language=language,
     )
     if info["title"]:
         summary["title"] = info["title"]   # YouTube's own title beats a rewritten one

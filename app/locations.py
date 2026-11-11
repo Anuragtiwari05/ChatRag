@@ -17,8 +17,11 @@ SOURCE_NOUN = {"pdf": "document", "youtube": "video", "article": "article"}
 # An example citation for each source, shown to the model in the prompt.
 CITATION_EXAMPLE = {"pdf": "Page 4", "youtube": "12:30", "article": "Section 3"}
 
-_PAGE_RE = re.compile(r"\bpages?\s+(\d+)\b", re.IGNORECASE)
-_SECTION_RE = re.compile(r"\bsections?\s+(\d+)\b", re.IGNORECASE)
+# "page 4", and also lists like "pages 2, 16 and 34". Group 1 holds the whole run of numbers.
+_LIST = r"(\d+(?:\s*(?:,|and|&|-|–)\s*\d+)*)\b"
+_PAGE_RE = re.compile(r"\bpages?\s+" + _LIST, re.IGNORECASE)
+_SECTION_RE = re.compile(r"\bsections?\s+" + _LIST, re.IGNORECASE)
+_DIGITS = re.compile(r"\d+")
 # 12:30 or 1:02:03, but not part of a longer run of digits and colons.
 _TIME_RE = re.compile(r"(?<![\d:])(\d{1,2}):(\d{2})(?::(\d{2}))?(?![\d:])")
 _SUMMARY_RE = re.compile(r"\(\s*summary\s*\)", re.IGNORECASE)
@@ -70,9 +73,9 @@ def extract_cited_locations(answer: str, source: str) -> list[str]:
     """
     found: set[str] = set()
     if source == "pdf":
-        found.update(page_label(int(n)) for n in _PAGE_RE.findall(answer))
+        found.update(page_label(int(n)) for run in _PAGE_RE.findall(answer) for n in _DIGITS.findall(run))
     elif source == "article":
-        found.update(section_label(int(n)) for n in _SECTION_RE.findall(answer))
+        found.update(section_label(int(n)) for run in _SECTION_RE.findall(answer) for n in _DIGITS.findall(run))
     elif source == "youtube":
         for match in _TIME_RE.finditer(answer):
             seconds = parse_time(match.group(0))

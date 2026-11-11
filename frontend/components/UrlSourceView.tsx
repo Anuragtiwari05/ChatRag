@@ -11,7 +11,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ApiError, getStatus, ingestUrl } from '../lib/api';
+import { ApiError, getStatus, ingestUrl, summarizeLoaded } from '../lib/api';
+import type { Language } from '../lib/languages';
 import { normalizeWebUrl, parseYouTubeId } from '../lib/youtube';
 import { useSource } from './SourcesProvider';
 import UrlForm from './UrlForm';
@@ -71,7 +72,7 @@ const COPY: Record<UrlSource, Copy> = {
 export default function UrlSourceView({ source }: { source: UrlSource }) {
   const copy = COPY[source];
   const src = useSource(source);
-  const { markLoaded, markEmpty } = src;
+  const { markLoaded, markEmpty, setSummary, language, setLanguage } = src;
   const reduce = useReducedMotion();
 
   const [value, setValue] = useState('');
@@ -104,7 +105,7 @@ export default function UrlSourceView({ source }: { source: UrlSource }) {
     setError(null);
     setLoading(true);
     try {
-      const summary = await ingestUrl(address, source);
+      const summary = await ingestUrl(address, source, language);
       markLoaded({
         title: summary.title,
         meta: summary.meta,
@@ -122,7 +123,27 @@ export default function UrlSourceView({ source }: { source: UrlSource }) {
     } finally {
       setLoading(false);
     }
-  }, [address, loading, source, videoId, markLoaded, markEmpty]);
+  }, [address, loading, source, videoId, language, markLoaded, markEmpty]);
+
+  // Picking another language on the summary card rewrites the summary from what is already
+  // loaded (nothing is fetched or watched again). The same loading animation is shown, and
+  // the chat starts answering in that language too.
+  const regenerate = useCallback(
+    async (next: Language) => {
+      if (loading) return;
+      setLanguage(next);
+      setError(null);
+      setLoading(true);
+      try {
+        setSummary(await summarizeLoaded(source, next));
+      } catch (e) {
+        setError(e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [loading, source, setLanguage, setSummary],
+  );
 
   const askFromChip = (question: string) => {
     src.send(question);
@@ -185,6 +206,7 @@ export default function UrlSourceView({ source }: { source: UrlSource }) {
                 url={src.url ?? null}
                 askDisabled={src.asking}
                 onAsk={askFromChip}
+                onLanguageChange={regenerate}
               />
             </motion.div>
           ) : null}

@@ -229,7 +229,7 @@ def read_article(html: bytes, url: str) -> tuple[str, str | None, str | None]:
 
 
 @observe(name="ingest-article", capture_input=False, capture_output=False)
-def ingest_article(url: str) -> Ingested:
+def ingest_article(url: str, language: str = "auto") -> Ingested:
     url = url.strip()
     if "://" not in url:
         url = "https://" + url
@@ -246,11 +246,13 @@ def ingest_article(url: str) -> Ingested:
     meta = " · ".join([site or host, f"{minutes} min read"])
 
     raw = summarize_text(
-        "article", sections_for_prompt(sections), page_title, section_count=len(sections)
+        "article", sections_for_prompt(sections), page_title, section_count=len(sections),
+        language=language,
     )
     summary = clean_summary(
         raw,
         source="article",
+        language=language,
         title=page_title,
         meta=meta,
         headings=[s["heading"] for s in sections],

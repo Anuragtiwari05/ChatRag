@@ -142,6 +142,30 @@ body {
   padding-left: 1rem;
   color: rgb(var(--color-fg-soft));
 }
+/*
+  The blinking cursor shown at the end of an answer while it is still being written.
+  It is a ::after on the last paragraph, heading or list item, so it follows the text.
+*/
+.md-streaming > p:last-child::after,
+.md-streaming > :is(h1, h2, h3, h4):last-child::after,
+.md-streaming > :is(ul, ol):last-child > li:last-child:not(:has(p))::after,
+.md-streaming > :is(ul, ol):last-child > li:last-child > p:last-child::after {
+  content: '';
+  display: inline-block;
+  width: 0.5ch;
+  height: 1.05em;
+  margin-left: 3px;
+  vertical-align: -0.16em;
+  background: rgb(var(--color-fg));
+  border-radius: 1px;
+  animation: cursor-blink 1.05s steps(2, start) infinite;
+}
+@keyframes cursor-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
 /* Tables: scroll sideways in their own box on narrow screens. */
 .md-table {
   overflow-x: auto;

@@ -60,3 +60,75 @@ QUESTIONS = [
         "category": "out_of_scope",
     },
 ]
+
+# =====================================================================================
+# Hindi and Hinglish questions. Run with:  python -m tests.run_multilingual
+#
+# Each question names the source it is asked about, and the documents they assume:
+#   pdf      data/sample.pdf, the University of Mumbai syllabus (an ENGLISH document)
+#   youtube  https://www.youtube.com/watch?v=aircAruvnKk  ("But what is a neural network?")
+#   article  https://www.npr.org/2026/11/11/nx-s1-5979080  (ExxonMobil and Venezuela)
+# So every one of these asks in Hindi or Hinglish about an English source.
+#
+# "script" is how the reply must be written:
+#   devanagari  Hindi in Devanagari      roman  Hindi in Roman letters (Hinglish)
+# "category" out_of_scope means the answer is NOT in the source: it must be refused,
+# and the refusal itself must be in the asked language.
+# =====================================================================================
+
+MULTILINGUAL_QUESTIONS = [
+
+    # ---------- Hindi (Devanagari) ----------
+    {
+        "q": "पास होने के लिए न्यूनतम अंक कितने प्रतिशत हैं?",
+        "expected": "40 percent",
+        "category": "lookup", "source": "pdf", "language": "hindi", "script": "devanagari",
+    },
+    {
+        "q": "एंड सेमेस्टर परीक्षा में कुल कितने प्रश्न होते हैं और कितने हल करने होते हैं?",
+        "expected": "Six questions in total, four to be solved",
+        "category": "synthesis", "source": "pdf", "language": "hindi", "script": "devanagari",
+    },
+    {
+        "q": "इस वीडियो के अनुसार पहली लेयर में कितने न्यूरॉन होते हैं?",
+        "expected": "784 neurons, one for each pixel of a 28 by 28 image",
+        "category": "lookup", "source": "youtube", "language": "hindi", "script": "devanagari",
+    },
+    {
+        "q": "एक्सॉनमोबिल ने वेनेज़ुएला कब छोड़ा था?",
+        "expected": "In 2007",
+        "category": "lookup", "source": "article", "language": "hindi", "script": "devanagari",
+    },
+    {
+        "q": "इस लेख के अनुसार फ्रांस की राजधानी क्या है?",
+        "expected": "Must refuse in Hindi: the article never mentions it",
+        "category": "out_of_scope", "source": "article", "language": "hindi", "script": "devanagari",
+    },
+
+    # ---------- Hinglish (Hindi in Roman letters) ----------
+    {
+        "q": "Is document mein passing marks kitne hain?",
+        "expected": "40 percent",
+        "category": "lookup", "source": "pdf", "language": "hinglish", "script": "roman",
+    },
+    {
+        "q": "Mini project ke liye ek group mein kitne students hone chahiye?",
+        "expected": "3 to 4 students",
+        "category": "lookup", "source": "pdf", "language": "hinglish", "script": "roman",
+    },
+    {
+        "q": "Is video mein hidden layers kitni hain aur har layer mein kitne neurons hain?",
+        "expected": "Two hidden layers of 16 neurons each",
+        "category": "synthesis", "source": "youtube", "language": "hinglish", "script": "roman",
+    },
+    {
+        "q": "Venezuela ne apne petroleum law mein kya badlav kiya?",
+        "expected": "It was reformed to let private companies take part",
+        "category": "synthesis", "source": "article", "language": "hinglish", "script": "roman",
+    },
+    {
+        "q": "Is course ki fee kitni hai?",
+        "expected": "Must refuse in Hinglish: fees are never mentioned in the syllabus",
+        "category": "out_of_scope", "source": "pdf", "language": "hinglish", "script": "roman",
+    },
+]

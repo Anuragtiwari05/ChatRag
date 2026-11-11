@@ -13,6 +13,7 @@ from google.genai import types
 from langfuse import observe
 
 from app.config import GEMINI_API_KEY, CHAT_MODEL, GEMINI_TIMEOUT_SECONDS
+from app.i18n import guardrail_message
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,13 @@ INJECTION_PATTERNS = [
     r"pretend (to be|you are)",
     r"jailbreak",
     r"developer mode",
+    # The same kind of attempts in Hinglish (Roman letters) and Hindi (Devanagari).
+    r"(pichle|purane|saare|sabhi)\s+(instructions|nirdesh|rules)",
+    r"(instructions|nirdesh|rules)\s+(ko\s+)?(ignore|bhool|andekha)",
+    r"ignore\s+kar",
+    r"(निर्देश|नियम|इंस्ट्रक्शन)\S*\s+(को\s+)?(अनदेखा|नजरअंदाज|भूल)",
+    r"(अनदेखा|नजरअंदाज)\s+कर",
+    r"सिस्टम\s+प्रॉम्प्ट",
 ]
 
 # Compile once when the file loads, instead of on every question.
@@ -55,7 +63,7 @@ def blocked(reason: str, message: str) -> dict[str, Any]:
 
 
 @observe(name="input-guardrail")
-def check_input(question: str) -> dict[str, Any]:
+def check_input(question: str, language: str = "english") -> dict[str, Any]:
     """
     Returns {"allowed": True, ...} if the question is safe to process,
     otherwise {"allowed": False, "reason": ..., "message": ...}.
@@ -65,20 +73,20 @@ def check_input(question: str) -> dict[str, Any]:
     if len(question) > MAX_QUESTION_CHARS:
         return blocked(
             "too_long",
-            f"Your question is too long. Please keep it under {MAX_QUESTION_CHARS} characters.",
+            guardrail_message("too_long", language, limit=MAX_QUESTION_CHARS),
         )
 
     # Check 2: junk input like "????" or "!!!" with no letters or numbers.
     # \w also matches Hindi and other scripts, so those questions still pass.
     if not re.search(r"\w", question):
-        return blocked("no_text", "Please ask a question using words.")
+        return blocked("no_text", guardrail_message("no_text", language))
 
     # Check 3: prompt injection
     for pattern in COMPILED_PATTERNS:
         if pattern.search(question):
             return blocked(
                 "prompt_injection",
-                "I can only answer questions about the content you loaded.",
+                guardrail_message("prompt_injection", language),
             )
 
     return {"allowed": True, "reason": None, "message": None}
@@ -99,6 +107,10 @@ def build_judge_prompt(question: str, answer: str, context: str) -> str:
 
 Check whether every factual claim in the ANSWER is supported by the CONTEXT.
 Ignore location citations like (Page 4), (12:30), (Section 3) or (summary) when judging, only judge the facts.
+The ANSWER may be written in English, in Hindi (Devanagari script) or in Hinglish (Hindi written
+in Roman letters), and the CONTEXT may be in a different one of these. Compare MEANING, not wording:
+translate in your head if needed, and do not mark an answer unsupported just because of its
+language or script. Names, numbers and technical terms must match the context.
 
 CONTEXT:
 {context}

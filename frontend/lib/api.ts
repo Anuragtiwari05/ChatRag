@@ -5,6 +5,7 @@
 // Every call has a timeout, so a slow or sleeping server never leaves the
 // screen waiting forever. Failures become an ApiError with a friendly message.
 
+import type { Language } from './languages';
 import type { Source } from './sources';
 
 export interface KeyPoint {
@@ -27,11 +28,13 @@ export interface Summary {
   takeaways: string[];
   outline: { location: string; label: string }[]; // timestamps, sections or pages
   suggested_questions: string[];
+  language?: Language; // which language this summary was asked for
 }
 
 export interface StatusResponse {
   has_document: boolean;
   chunk_count: number;
+  language: string; // the document's own language, worked out when it was loaded
   title: string | null;
   meta: string | null;
   url: string | null;
@@ -48,6 +51,7 @@ export interface UploadResponse {
 export interface AskRequest {
   question: string;
   source: Source;
+  language: Language;
 }
 
 /** Where an answer came from: "Page 4", "12:30", "Section 3" or "summary". */
@@ -205,13 +209,13 @@ export function uploadPdf(file: File, onProgress?: (fraction: number) => void): 
 }
 
 /** POST /api/ingest-url: reads a video or article, summarizes it, indexes it for questions. */
-export function ingestUrl(url: string, source: 'youtube' | 'article'): Promise<Summary> {
+export function ingestUrl(url: string, source: 'youtube' | 'article', language: Language): Promise<Summary> {
   return request(
     '/api/ingest-url',
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, source }),
+      body: JSON.stringify({ url, source, language }),
     },
     TIMEOUTS_MS.ingest,
     {},
@@ -219,14 +223,18 @@ export function ingestUrl(url: string, source: 'youtube' | 'article'): Promise<S
   );
 }
 
-/** POST /api/summarize: writes the optional summary of the PDF that is loaded. */
-export function summarizePdf(): Promise<Summary> {
+/**
+ * POST /api/summarize: writes the summary of what is loaded, in the chosen language.
+ * For a PDF this is the Summarize button. For a video or article it rewrites the summary
+ * in another language without fetching anything again.
+ */
+export function summarizeLoaded(source: Source, language: Language): Promise<Summary> {
   return request(
     '/api/summarize',
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ source: 'pdf' }),
+      body: JSON.stringify({ source, language }),
     },
     TIMEOUTS_MS.ingest,
     {},
@@ -234,9 +242,9 @@ export function summarizePdf(): Promise<Summary> {
   );
 }
 
-/** POST /api/ask: asks one question about one source. */
-export function askQuestion(question: string, source: Source): Promise<AskResponse> {
-  const body: AskRequest = { question, source };
+/** POST /api/ask: asks one question about one source and waits for the whole answer. */
+export function askQuestion(question: string, source: Source, language: Language): Promise<AskResponse> {
+  const body: AskRequest = { question, source, language };
   return request(
     '/api/ask',
     {
@@ -247,7 +255,168 @@ export function askQuestion(question: string, source: Source): Promise<AskRespon
     TIMEOUTS_MS.ask,
     {
       409: 'Nothing is loaded on the server for this page. Add it again to continue.',
+      429: 'Gemini is getting too many requests right now. Wait a minute and try again.',
       500: 'The answer could not be generated. Please try again.',
     },
   );
+}
+
+// ======================= Streaming answers =======================
+
+/** How a streamed answer ended. */
+export type StreamResult =
+  | { kind: 'done'; answer: string; sources: AskSource[] } // passed the guardrail
+  | { kind: 'refused'; answer: string } // not in the source, blocked, or failed the guardrail
+  | { kind: 'error'; message: string; status: number } // a clear failure to show
+  | { kind: 'aborted' } // the user pressed Stop
+  | { kind: 'unavailable' }; // streaming itself did not work: use askQuestion instead
+
+// If nothing at all arrives for this long, the connection is treated as stuck.
+const STREAM_IDLE_MS = 60_000;
+
+// A proxy or an older server (these statuses) means streaming is not available, not that
+// the question failed, so the caller retries without streaming.
+const STREAM_UNAVAILABLE_STATUSES = new Set([404, 405, 502, 503, 504]);
+
+/**
+ * POST /api/ask/stream: reads the answer as Server-Sent Events.
+ *
+ * EventSource cannot send a POST body, so this uses fetch and reads the response body
+ * as a stream. The server sends:
+ *   token    {text}                          a piece of the answer, passed to onToken
+ *   done     {answer, sources}               the answer passed the guardrail
+ *   replace  {answer}                        it did not: this message replaces the text
+ *   error    {message}
+ * If the question is blocked, or nothing relevant is found, the server answers with plain
+ * JSON instead and nothing is streamed.
+ *
+ * Pass an AbortSignal to let the user stop it.
+ */
+export async function askQuestionStream(
+  question: string,
+  source: Source,
+  language: Language,
+  onToken: (text: string) => void,
+  signal: AbortSignal,
+): Promise<StreamResult> {
+  // Our own controller lets an idle timeout cancel the request too. The user's signal feeds it.
+  const controller = new AbortController();
+  const onUserAbort = () => controller.abort();
+  if (signal.aborted) return { kind: 'aborted' };
+  signal.addEventListener('abort', onUserAbort);
+
+  let idle: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
+  const resetIdle = () => {
+    clearTimeout(idle);
+    idle = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, STREAM_IDLE_MS);
+  };
+  const finish = (result: StreamResult): StreamResult => {
+    clearTimeout(idle);
+    signal.removeEventListener('abort', onUserAbort);
+    return result;
+  };
+  // An abort is either the user's Stop or our idle timeout. Only the first is "aborted".
+  const stopped = (): StreamResult => finish(timedOut ? { kind: 'unavailable' } : { kind: 'aborted' });
+
+  try {
+    resetIdle();
+    let res: Response;
+    try {
+      const body: AskRequest = { question, source, language };
+      res = await fetch('/api/ask/stream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+    } catch {
+      return controller.signal.aborted ? stopped() : finish({ kind: 'unavailable' });
+    }
+
+    if (!res.ok) {
+      if (STREAM_UNAVAILABLE_STATUSES.has(res.status)) return finish({ kind: 'unavailable' });
+      let detail = '';
+      try {
+        const err = await res.json();
+        if (typeof err?.detail === 'string') detail = err.detail;
+      } catch {
+        /* the error body was not JSON */
+      }
+      const e = failure(res.status, detail, {
+        409: 'Nothing is loaded on the server for this page. Add it again to continue.',
+        429: 'Gemini is getting too many requests right now. Wait a minute and try again.',
+        500: 'The answer could not be generated. Please try again.',
+      }, true);
+      return finish({ kind: 'error', message: e.message, status: res.status });
+    }
+
+    const type = res.headers.get('content-type') ?? '';
+
+    // Blocked question, or nothing relevant: a plain JSON refusal, nothing was streamed.
+    if (type.includes('application/json')) {
+      try {
+        const refusal = (await res.json()) as AskResponse;
+        return finish({ kind: 'refused', answer: refusal.answer });
+      } catch {
+        return controller.signal.aborted ? stopped() : finish({ kind: 'unavailable' });
+      }
+    }
+
+    if (!res.body || !type.includes('text/event-stream')) return finish({ kind: 'unavailable' });
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    // One event is "event: name" and "data: {...}" lines, ended by a blank line.
+    const handle = (block: string): StreamResult | null => {
+      let name = '';
+      let data = '';
+      for (const line of block.split('\n')) {
+        if (line.startsWith('event:')) name = line.slice(6).trim();
+        else if (line.startsWith('data:')) data += line.slice(5).trim();
+      }
+      if (!name || !data) return null;
+      let payload: { text?: string; answer?: string; sources?: AskSource[]; message?: string };
+      try {
+        payload = JSON.parse(data);
+      } catch {
+        return null;
+      }
+      if (name === 'token' && payload.text) onToken(payload.text);
+      if (name === 'done') return { kind: 'done', answer: payload.answer ?? '', sources: payload.sources ?? [] };
+      if (name === 'replace') return { kind: 'refused', answer: payload.answer ?? '' };
+      if (name === 'error') return { kind: 'error', message: payload.message ?? 'The answer could not be generated.', status: 500 };
+      return null;
+    };
+
+    try {
+      for (;;) {
+        resetIdle();
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+        let end: number;
+        while ((end = buffer.indexOf('\n\n')) !== -1) {
+          const result = handle(buffer.slice(0, end));
+          buffer = buffer.slice(end + 2);
+          if (result) {
+            reader.cancel().catch(() => {});
+            return finish(result);
+          }
+        }
+      }
+    } catch {
+      return controller.signal.aborted ? stopped() : finish({ kind: 'unavailable' });
+    }
+    // The stream ended without a final event: something between us and the server cut it.
+    return finish({ kind: 'unavailable' });
+  } finally {
+    clearTimeout(idle);
+    signal.removeEventListener('abort', onUserAbort);
+  }
 }

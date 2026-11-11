@@ -78,7 +78,7 @@ def store_chunks(
 def get_source_info(source: str) -> dict[str, Any] | None:
     """
     Describes what is loaded for a source, or None when nothing is.
-    Returns {"chunk_count", "title", "meta", "url", "summary_json"}; each text
+    Returns {"chunk_count", "title", "meta", "url", "language", "summary_json"}; each text
     field is None when it was not stored.
     """
     collection = get_collection(source)
@@ -92,6 +92,7 @@ def get_source_info(source: str) -> dict[str, Any] | None:
         "title": first.get("title"),
         "meta": first.get("meta"),
         "url": first.get("url"),
+        "language": first.get("language") or "english",   # the document's own language
         "summary_json": None,
     }
     found = collection.get(

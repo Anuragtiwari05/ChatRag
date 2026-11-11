@@ -134,6 +134,10 @@ Return JSON with these fields:
 - outline: {outline_rule}
 - suggested_questions: exactly 3 questions a curious reader would ask next, each answerable from the material.
 - section_headings: {headings_rule}
+LANGUAGE: {language_rule} The JSON keys stay in English. Keep names, technical terms, product
+names and numbers as they appear in the material. Every "location" field keeps exactly the
+label format described above (like "Page 3", "04:12" or "Section 3"): never translate or
+rewrite a location.
 Do not use emojis anywhere."""
 
 _PER_SOURCE = {
@@ -161,7 +165,22 @@ _PER_SOURCE = {
 }
 
 
-def summarize_text(source: str, material: str, title: str | None, section_count: int = 0) -> dict[str, Any]:
+LANGUAGE_RULES = {
+    "auto": "Write every value in the same language as the material.",
+    "english": "Write every value in English.",
+    "hindi": "Write every value in Hindi, in Devanagari script.",
+    "hinglish": "Write every value in Hinglish: Hindi written in Roman (English) letters, "
+                "the way people text in India.",
+}
+
+
+def summarize_text(
+    source: str,
+    material: str,
+    title: str | None,
+    section_count: int = 0,
+    language: str = "auto",
+) -> dict[str, Any]:
     """
     Sends a transcript, numbered sections or page text to Gemini and returns the raw
     summary as a dict. If the reply is not valid JSON for the schema, it asks once more.
@@ -172,6 +191,7 @@ def summarize_text(source: str, material: str, title: str | None, section_count:
         location_rule=spec["location_rule"],
         outline_rule=spec["outline_rule"],
         headings_rule=spec["headings_rule"].format(count=section_count),
+        language_rule=LANGUAGE_RULES[language],
     )
     prompt = (
         f"{spec['intro']}\n\n{rules}\n\nKnown title: {title or 'unknown'}\n\n"
@@ -210,6 +230,7 @@ def clean_summary(
     max_seconds: int | None = None,
     max_page: int | None = None,
     headings: list[str | None] | None = None,
+    language: str = "auto",
 ) -> dict[str, Any]:
     """
     Returns exactly the shape the frontend expects, whatever Gemini sent.
@@ -288,4 +309,5 @@ def clean_summary(
         "takeaways": strings(raw.get("takeaways"), MAX_TAKEAWAYS),
         "outline": outline,
         "suggested_questions": strings(raw.get("suggested_questions"), 3),
+        "language": language,   # which language was asked for, so the UI can show it
     }
