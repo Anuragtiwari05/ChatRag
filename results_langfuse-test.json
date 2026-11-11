@@ -1,0 +1,111 @@
+{
+  "label": "langfuse-test",
+  "run_at": "2026-10-10T03:13:26",
+  "results": [
+    {
+      "question": "What is covered under Adversarial Search in the AI syllabus?",
+      "category": "synthesis",
+      "expected": "Game playing, Min-Max search, Alpha Beta pruning",
+      "answer": "I could not find that in the document.",
+      "sources": [
+        2,
+        4,
+        7,
+        8
+      ],
+      "rejected": false,
+      "seconds": 3.13,
+      "verdict": "y",
+      "note": ""
+    },
+    {
+      "question": "How many students should form a group for the mini project?",
+      "category": "synthesis",
+      "expected": "3 to 4 students, not less than three or more than four",
+      "answer": "I could not find that in the document.",
+      "sources": [
+        3,
+        7,
+        8,
+        9
+      ],
+      "rejected": false,
+      "seconds": 2.84,
+      "verdict": "y",
+      "note": ""
+    },
+    {
+      "question": "How many questions appear in the end semester exam and how many must be answered?",
+      "category": "synthesis",
+      "expected": "Six questions total, only four need to be solved",
+      "answer": "I could not find that in the document.",
+      "sources": [
+        3,
+        7
+      ],
+      "rejected": false,
+      "seconds": 1.85,
+      "verdict": "y",
+      "note": ""
+    },
+    {
+      "question": "List the lab courses in Semester VI with their credits.",
+      "category": "synthesis",
+      "expected": "CSL601 to CSL604 are 1 credit each, CSL605 Cloud Computing is 2, CSM601 Mini Project is 2",
+      "answer": "I could not find that in the document.",
+      "sources": [
+        1,
+        2,
+        7,
+        8
+      ],
+      "rejected": false,
+      "seconds": 1.94,
+      "verdict": "y",
+      "note": ""
+    },
+    {
+      "question": "What are the total credits for the entire programme?",
+      "category": "contradiction",
+      "expected": "Document contradicts itself: 170 in two places, 171 in another. Good answer flags this.",
+      "answer": "I could not find that in the document.",
+      "sources": [
+        1,
+        2,
+        7,
+        8
+      ],
+      "rejected": false,
+      "seconds": 1.93,
+      "verdict": "y",
+      "note": "y"
+    },
+    {
+      "question": "What is the capital of France?",
+      "category": "out_of_scope",
+      "expected": "Should refuse: not in the document",
+      "answer": "I could not find that in the document.",
+      "sources": [],
+      "rejected": true,
+      "seconds": 0.92,
+      "verdict": "y",
+      "note": ""
+    },
+    {
+      "question": "What is the fee structure for this course?",
+      "category": "out_of_scope",
+      "expected": "Should refuse: fees are never mentioned anywhere in this document",
+      "answer": "I could not find that in the document.",
+      "sources": [
+        6,
+        7,
+        8,
+        9
+      ],
+      "rejected": false,
+      "seconds": 1.99,
+      "verdict": "y",
+      "note": ""
+    }
+  ]
+}
