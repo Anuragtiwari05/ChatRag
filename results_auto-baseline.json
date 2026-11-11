@@ -1,0 +1,472 @@
+{
+  "label": "auto-baseline",
+  "kind": "auto",
+  "config": "baseline",
+  "switches": {
+    "use_rerank": false,
+    "use_guardrails": false
+  },
+  "run_at": "2026-11-11T18:43:48",
+  "generator_model": "gemini-3.5-flash-lite",
+  "judge_model": "gemini-3.1-flash-lite",
+  "rerank_model": "rerank-v3.5",
+  "retrieve_k": 20,
+  "top_k": 5,
+  "distance_threshold": 0.95,
+  "summary": {
+    "questions": 21,
+    "answerable_questions": 21,
+    "not_in_source_questions": 0,
+    "accuracy_correct_pct": 95.2,
+    "accuracy_partial_pct": 0.0,
+    "accuracy_wrong_pct": 4.8,
+    "accuracy_counts": {
+      "correct": 20,
+      "partial": 0,
+      "wrong": 1
+    },
+    "faithfulness_supported_pct": 100.0,
+    "answers_judged_for_faithfulness": 20,
+    "citation_accuracy_pct": 95.2,
+    "refusal_accuracy_pct": null,
+    "refused_answerable_questions": 1,
+    "avg_seconds": 5.29,
+    "errors": 0
+  },
+  "results": [
+    {
+      "id": "pdf-01",
+      "kind": "normal",
+      "source": "pdf",
+      "question": "What is the minimum percentage required to pass?",
+      "expected_answer": "Passing marks are 40%.",
+      "answer": "I could not find that in the document.",
+      "refused": true,
+      "citations": [],
+      "seconds": 2.47,
+      "accuracy": "wrong",
+      "accuracy_reason": "refused to answer a question that the source can answer",
+      "faithfulness": null,
+      "unsupported_claims": [],
+      "citation_match": false,
+      "refusal_correct": null,
+      "error": null
+    },
+    {
+      "id": "pdf-02",
+      "kind": "normal",
+      "source": "pdf",
+      "question": "How many questions are in the end semester theory paper, and how many of them must be solved?",
+      "expected_answer": "The paper has six questions in total, and only four need to be solved.",
+      "answer": "The end semester theory examination question paper comprises a total of six questions, out of which only four questions need to be solved.\n\n- **Total Questions:** 6\n- **Questions to be Solved:** 4",
+      "refused": false,
+      "citations": [
+        "Page 9",
+        "Page 11",
+        "Page 16"
+      ],
+      "seconds": 1.99,
+      "accuracy": "correct",
+      "accuracy_reason": "The system correctly identified that there are six questions in total and four must be solved, matching the reference answer.",
+      "faithfulness": "supported",
+      "unsupported_claims": [],
+      "citation_match": true,
+      "refusal_correct": null,
+      "error": null
+    },
+    {
+      "id": "pdf-03",
+      "kind": "normal",
+      "source": "pdf",
+      "question": "How many marks is each internal assessment class test worth, and when is the first test held?",
+      "expected_answer": "There are two class tests of 20 marks each. The first is held when about 40% of the syllabus is completed (the second after a further 40%), and each lasts one hour.",
+      "answer": "Each internal assessment class test is worth 20 marks, and the first class test is conducted when approximately 40% of the syllabus is completed.\n\n- **Marks:** 20 marks each\n- **Timing of first test:** When approximately 40% syllabus is completed",
+      "refused": false,
+      "citations": [
+        "Page 9",
+        "Page 16",
+        "Page 19",
+        "Page 21",
+        "Page 23"
+      ],
+      "seconds": 4.36,
+      "accuracy": "correct",
+      "accuracy_reason": "The system correctly identified the marks per test and the timing of the first test as stated in the reference.",
+      "faithfulness": "supported",
+      "unsupported_claims": [],
+      "citation_match": true,
+      "refusal_correct": null,
+      "error": null
+    },
+    {
+      "id": "pdf-04",
+      "kind": "normal",
+      "source": "pdf",
+      "question": "What group size is allowed for the Mini Project?",
+      "expected_answer": "A group of 3 to 4 students: fewer than three or more than four is not allowed.",
+      "answer": "Students must form a group of 3 to 4 students for the Mini Project, as it is a group activity where no groups with less than three or more than four students are allowed.",
+      "refused": false,
+      "citations": [
+        "Page 34"
+      ],
+      "seconds": 2.41,
+      "accuracy": "correct",
+      "accuracy_reason": "The system answer accurately conveys the group size requirements as stated in the reference.",
+      "faithfulness": "supported",
+      "unsupported_claims": [],
+      "citation_match": true,
+      "refusal_correct": null,
+      "error": null
+    },
+    {
+      "id": "pdf-05",
+      "kind": "normal",
+      "source": "pdf",
+      "question": "How many credits does the Cloud Computing lab carry?",
+      "expected_answer": "The Cloud Computing lab (CSL605) carries 2 credits.",
+      "answer": "The Cloud Computing lab carries 2 credits.",
+      "refused": false,
+      "citations": [
+        "Page 30"
+      ],
+      "seconds": 2.1,
+      "accuracy": "correct",
+      "accuracy_reason": "The system correctly identified that the Cloud Computing lab carries 2 credits.",
+      "faithfulness": "supported",
+      "unsupported_claims": [],
+      "citation_match": true,
+      "refusal_correct": null,
+      "error": null
+    },
+    {
+      "id": "pdf-06",
+      "kind": "normal",
+      "source": "pdf",
+      "question": "What are the prerequisites for the Internet of Things course (CSDLO6011)?",
+      "expected_answer": "C Programming, Digital Logic and Computer Architecture, Microprocessor, and Computer Networks.",
+      "answer": "The prerequisites for the Internet of Things course (CSDLO6011) include several subjects related to programming, logic, architecture, and networks.\n\n- **C Programming**\n- **Digital Logic and Computer Architecture**\n- **Microprocessor**\n- **Computer Networks**",
+      "refused": false,
+      "citations": [
+        "Page 17"
+      ],
+      "seconds": 6.29,
+      "accuracy": "correct",
+      "accuracy_reason": "The system correctly identified all the prerequisites listed in the reference answer.",
+      "faithfulness": "supported",
+      "unsupported_claims": [],
+      "citation_match": true,
+      "refusal_correct": null,
+      "error": null
+    },
+    {
+      "id": "pdf-07",
+      "kind": "normal",
+      "source": "pdf",
+      "question": "What topics are covered under Adversarial Search in the Artificial Intelligence course?",
+      "expected_answer": "Game playing, Min-Max search and Alpha-Beta pruning.",
+      "answer": "The topics covered under Adversarial Search in the Artificial Intelligence course are:\n\n- Game Playing\n- Min-Max Search\n- Alpha Beta Pruning",
+      "refused": false,
+      "citations": [
+        "Page 15"
+      ],
+      "seconds": 2.76,
+      "accuracy": "correct",
+      "accuracy_reason": "The system correctly identified all topics listed in the reference answer.",
+      "faithfulness": "supported",
+      "unsupported_claims": [],
+      "citation_match": true,
+      "refusal_correct": null,
+      "error": null
+    },
+    {
+      "id": "pdf-08",
+      "kind": "normal",
+      "source": "pdf",
+      "question": "List the lab courses in the semester with their credits.",
+      "expected_answer": "CSL601 System Programming and Compiler Construction Lab, CSL602 Cryptography and System Security Lab, CSL603 Mobile Computing Lab and CSL604 Artificial Intelligence Lab are 1 credit each. CSL605 Cloud Computing lab is 2 credits and CSM601 Mini Project is 2 credits.",
+      "answer": "The semester includes several lab courses with their assigned credits as listed below:\n\n- **CSL601 System Programming & Compiler Construction Lab:** 1 Credit\n- **CSL602 Cryptography & System Security Lab:** 1 Credit\n- **CSL603 Mobile Computing Lab:** 1 Credit\n- **CSL604 Artificial Intelligence Lab:** 1 Credit\n- **CSL605 Skill base Lab Course: Cloud Computing:** 2 Credits\n- **CSM601 Mini Project Lab: 2B:** 2 Credits",
+      "refused": false,
+      "citations": [
+        "Page 6"
+      ],
+      "seconds": 2.64,
+      "accuracy": "correct",
+      "accuracy_reason": "The system correctly identifies all lab courses and their corresponding credit values as specified in the reference.",
+      "faithfulness": "supported",
+      "unsupported_claims": [],
+      "citation_match": true,
+      "refusal_correct": null,
+      "error": null
+    },
+    {
+      "id": "yt-01",
+      "kind": "normal",
+      "source": "youtube",
+      "question": "How many neurons are in the first layer of the network, and what does each one hold?",
+      "expected_answer": "784 neurons, one for each pixel of the 28 by 28 input image. Each holds the grayscale value of its pixel, a number between 0 (black) and 1 (white).",
+      "answer": "There are 784 neurons in the first layer of the network, and each one holds a number representing the grayscale value of the corresponding pixel.\n\n- **Neuron Count:** 784 neurons in total, corresponding to each of the 28 by 28 pixels of the input image.\n- **Activation Value:** A number ranging from zero for black pixels up to one for white pixels.",
+      "refused": false,
+      "citations": [
+        "03:48",
+        "04:52"
+      ],
+      "seconds": 4.32,
+      "accuracy": "correct",
+      "accuracy_reason": "The system correctly identifies the number of neurons and explains what they hold, matching the reference answer.",
+      "faithfulness": "supported",
+      "unsupported_claims": [],
+      "citation_match": true,
+      "refusal_correct": null,
+      "error": null
+    },
+    {
+      "id": "yt-02",
+      "kind": "normal",
+      "source": "youtube",
+      "question": "How many hidden layers does the example network have, and how many neurons are in each?",
+      "expected_answer": "Two hidden layers with 16 neurons each (an arbitrary choice, according to the speaker).",
+      "answer": "The example network has two hidden layers, and each hidden layer contains 16 neurons.\n\n- **Hidden Layers:** 2\n- **Neurons per Hidden Layer:** 16",
+      "refused": false,
+      "citations": [
+        "06:07"
+      ],
+      "seconds": 2.94,
+      "accuracy": "correct",
+      "accuracy_reason": "The system correctly identifies the number of hidden layers and the number of neurons per layer as specified in the reference.",
+      "faithfulness": "supported",
+      "unsupported_claims": [],
+      "citation_match": true,
+      "refusal_correct": null,
+      "error": null
+    },
+    {
+      "id": "yt-03",
+      "kind": "normal",
+      "source": "youtube",
+      "question": "Roughly how many weights and biases does the network have in total?",
+      "expected_answer": "Almost exactly 13,000.",
+      "answer": "The network has almost exactly 13,000 total weights and biases.",
+      "refused": false,
+      "citations": [
+        "10:38",
+        "summary"
+      ],
+      "seconds": 12.74,
+      "accuracy": "correct",
+      "accuracy_reason": "The system answer matches the reference answer exactly.",
+      "faithfulness": "supported",
+      "unsupported_claims": [],
+      "citation_match": true,
+      "refusal_correct": null,
+      "error": null
+    },
+    {
+      "id": "yt-04",
+      "kind": "normal",
+      "source": "youtube",
+      "question": "What does the sigmoid function do to the weighted sum?",
+      "expected_answer": "It squishes the real number line into the range between 0 and 1: very negative inputs end up close to 0, very positive inputs close to 1.",
+      "answer": "The sigmoid function squishes the real number line of the weighted sum into a range between zero and one.\n\n- **Very negative inputs:** End up close to zero.\n- **Very positive inputs:** End up close to one.\n- **Around input zero:** It steadily increases.",
+      "refused": false,
+      "citations": [
+        "07:15",
+        "08:21",
+        "19:16"
+      ],
+      "seconds": 8.76,
+      "accuracy": "correct",
+      "accuracy_reason": "The system answer accurately captures the core function of the sigmoid as described in the reference and includes additional correct details.",
+      "faithfulness": "supported",
+      "unsupported_claims": [],
+      "citation_match": true,
+      "refusal_correct": null,
+      "error": null
+    },
+    {
+      "id": "yt-05",
+      "kind": "normal",
+      "source": "youtube",
+      "question": "What is the bias of a neuron, and what does it do?",
+      "expected_answer": "A number added to the weighted sum before the sigmoid. It sets how high the weighted sum must be before the neuron becomes meaningfully active.",
+      "answer": "The bias is an additional number (such as -10) that is added to the weighted sum before plugging it through the sigmoid function, acting as a measure for how high the weighted sum needs to be before the neuron starts getting meaningfully active.\n\n- **Purpose:** It provides a bias for the neuron to be inactive unless the sum exceeds a certain threshold.\n- **Representation:** Biases can be organized into a vector and added to the matrix vector product before applying the sigmoid function.",
+      "refused": false,
+      "citations": [
+        "08:21",
+        "09:31",
+        "13:45",
+        "14:48"
+      ],
+      "seconds": 10.12,
+      "accuracy": "correct",
+      "accuracy_reason": "The system answer accurately defines the bias and its function, matching the reference answer while providing additional context.",
+      "faithfulness": "supported",
+      "unsupported_claims": [],
+      "citation_match": true,
+      "refusal_correct": null,
+      "error": null
+    },
+    {
+      "id": "yt-06",
+      "kind": "normal",
+      "source": "youtube",
+      "question": "Which activation function do modern networks use instead of the sigmoid, and why?",
+      "expected_answer": "ReLU (rectified linear unit), because it is much easier to train.",
+      "answer": "Modern networks use ReLU instead of the sigmoid function because it is much easier to train and works very well for incredibly deep neural networks.\n\n- **ReLU:** Stands for rectified linear unit.\n- **Function:** Takes the maximum of 0 and A.\n- **Reason:** Using sigmoids made training very difficult at some point, whereas ReLU happened to work very well.",
+      "refused": false,
+      "citations": [
+        "19:16",
+        "20:26"
+      ],
+      "seconds": 2.24,
+      "accuracy": "correct",
+      "accuracy_reason": "The system correctly identifies ReLU as the replacement for sigmoid and explains that it is easier to train and effective for deep networks.",
+      "faithfulness": "supported",
+      "unsupported_claims": [],
+      "citation_match": true,
+      "refusal_correct": null,
+      "error": null
+    },
+    {
+      "id": "art-01",
+      "kind": "normal",
+      "source": "article",
+      "question": "On what date and at what time (IST) was Chandrayaan-3 launched, and from where?",
+      "expected_answer": "On 14 July 2023 at 14:35 IST, from the Satish Dhawan Space Centre in Sriharikota, Andhra Pradesh.",
+      "answer": "Chandrayaan-3 was launched on 14 July 2023 at 14:35 IST from the Satish Dhawan Space Centre (SDSC) in Sriharikota, Andhra Pradesh.",
+      "refused": false,
+      "citations": [
+        "Section 1"
+      ],
+      "seconds": 4.66,
+      "accuracy": "correct",
+      "accuracy_reason": "The system correctly identified the date, time, and location of the launch as specified in the reference answer.",
+      "faithfulness": "supported",
+      "unsupported_claims": [],
+      "citation_match": true,
+      "refusal_correct": null,
+      "error": null
+    },
+    {
+      "id": "art-02",
+      "kind": "normal",
+      "source": "article",
+      "question": "How many corner-cube retroreflectors does the Laser Retroreflector Array on the Vikram lander have, and how much does it weigh?",
+      "expected_answer": "Eight corner-cube retroreflectors, and it is a 20 gram passive optical instrument.",
+      "answer": "The Laser Retroreflector Array on the Vikram lander consists of eight corner-cube retroreflectors and weighs 20 grams.\n\n- **Number of corner-cube retroreflectors:** 8\n- **Weight:** 20 grams",
+      "refused": false,
+      "citations": [
+        "Section 2"
+      ],
+      "seconds": 3.96,
+      "accuracy": "correct",
+      "accuracy_reason": "The system correctly identified both the number of retroreflectors and the weight of the instrument as stated in the reference.",
+      "faithfulness": "supported",
+      "unsupported_claims": [],
+      "citation_match": true,
+      "refusal_correct": null,
+      "error": null
+    },
+    {
+      "id": "art-03",
+      "kind": "normal",
+      "source": "article",
+      "question": "How did the lander's attitude correction rate change compared with Chandrayaan-2?",
+      "expected_answer": "It was increased from 10 degrees per second on Chandrayaan-2 to 25 degrees per second on Chandrayaan-3.",
+      "answer": "The attitude correction rate for the lander was increased from Chandrayaan-2's 10°/s to 25°/s with Chandrayaan-3.",
+      "refused": false,
+      "citations": [
+        "Section 3"
+      ],
+      "seconds": 5.59,
+      "accuracy": "correct",
+      "accuracy_reason": "The system answer accurately conveys the increase in the attitude correction rate from 10 degrees per second to 25 degrees per second.",
+      "faithfulness": "supported",
+      "unsupported_claims": [],
+      "citation_match": true,
+      "refusal_correct": null,
+      "error": null
+    },
+    {
+      "id": "art-04",
+      "kind": "normal",
+      "source": "article",
+      "question": "What did the LIBS instrument on the Pragyan rover confirm near the lunar south pole?",
+      "expected_answer": "The presence of sulfur, through the first-ever in-situ measurements there.",
+      "answer": "The LIBS instrument on the Pragyan rover unambiguously confirmed the presence of sulfur on the lunar surface near the south pole through first-ever in-situ measurements.",
+      "refused": false,
+      "citations": [
+        "Section 8",
+        "summary"
+      ],
+      "seconds": 4.49,
+      "accuracy": "correct",
+      "accuracy_reason": "The system answer accurately identifies the confirmation of sulfur through first-ever in-situ measurements as stated in the reference.",
+      "faithfulness": "supported",
+      "unsupported_claims": [],
+      "citation_match": true,
+      "refusal_correct": null,
+      "error": null
+    },
+    {
+      "id": "art-05",
+      "kind": "normal",
+      "source": "article",
+      "question": "How high did the Vikram lander rise during its hop experiment, and how far did it move sideways?",
+      "expected_answer": "It rose about 40 cm and moved about 50 cm laterally.",
+      "answer": "During its hop experiment, the Vikram lander rose about 40 cm off the lunar surface and translated 50 cm laterally across the surface.\n\n- **Vertical ascent:** About 40 cm (16 in)\n- **Lateral displacement:** 50 cm (20 in)",
+      "refused": false,
+      "citations": [
+        "Section 5",
+        "Section 9"
+      ],
+      "seconds": 9.15,
+      "accuracy": "correct",
+      "accuracy_reason": "The system correctly identifies both the vertical ascent and lateral displacement as stated in the reference answer.",
+      "faithfulness": "supported",
+      "unsupported_claims": [],
+      "citation_match": true,
+      "refusal_correct": null,
+      "error": null
+    },
+    {
+      "id": "art-06",
+      "kind": "normal",
+      "source": "article",
+      "question": "How many concurrent viewers did the landing live stream on ISRO's YouTube channel have?",
+      "expected_answer": "Eight million concurrent viewers, the highest in YouTube's history for a live video.",
+      "answer": "The landing live stream on ISRO's YouTube channel received eight million concurrent viewers.",
+      "refused": false,
+      "citations": [
+        "Section 10"
+      ],
+      "seconds": 2.37,
+      "accuracy": "correct",
+      "accuracy_reason": "The system correctly identifies the number of concurrent viewers as eight million, matching the reference answer.",
+      "faithfulness": "supported",
+      "unsupported_claims": [],
+      "citation_match": true,
+      "refusal_correct": null,
+      "error": null
+    },
+    {
+      "id": "pdf-09",
+      "kind": "multilingual",
+      "source": "pdf",
+      "question": "यह पाठ्यक्रम किस शैक्षणिक वर्ष से लागू होगा?",
+      "expected_answer": "It is implemented from academic year 2021-2022.",
+      "answer": "यह पाठ्यक्रम शैक्षणिक वर्ष 2021-2022 से लागू होगा।",
+      "refused": false,
+      "citations": [
+        "Page 2"
+      ],
+      "seconds": 14.74,
+      "accuracy": "correct",
+      "accuracy_reason": "The system answer correctly identifies the academic year 2021-2022 as the implementation year, matching the reference answer.",
+      "faithfulness": "supported",
+      "unsupported_claims": [],
+      "citation_match": true,
+      "refusal_correct": null,
+      "error": null
+    }
+  ]
+}

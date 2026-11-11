@@ -1,0 +1,195 @@
+{
+  "description": "30 questions for evaluate_auto.py: 20 normal, 5 Hindi or Hinglish, 5 whose answer is NOT in the source (the system should refuse). Every expected answer and location was checked against the source text. See tests/fixtures/README.md for the sources.",
+  "sources": {
+    "pdf": {"file": "tests/fixtures/syllabus.pdf"},
+    "youtube": {"url": "https://www.youtube.com/watch?v=aircAruvnKk"},
+    "article": {"file": "tests/fixtures/article.html", "url": "https://en.wikipedia.org/wiki/Chandrayaan-3"}
+  },
+  "location_types": {
+    "page": "any one of these pages",
+    "section": "any one of these article sections (Section N, as the app numbers them)",
+    "time": "seconds into the video where the fact is said. A citation matches if its chunk starts up to 75 s before, or 15 s after"
+  },
+  "questions": [
+    {
+      "id": "pdf-01", "kind": "normal", "source": "pdf", "language": "auto",
+      "question": "What is the minimum percentage required to pass?",
+      "expected_answer": "Passing marks are 40%.",
+      "expected_location": {"type": "page", "pages": [2]}
+    },
+    {
+      "id": "pdf-02", "kind": "normal", "source": "pdf", "language": "auto",
+      "question": "How many questions are in the end semester theory paper, and how many of them must be solved?",
+      "expected_answer": "The paper has six questions in total, and only four need to be solved.",
+      "expected_location": {"type": "page", "pages": [9, 11, 13, 16, 19, 21, 23]}
+    },
+    {
+      "id": "pdf-03", "kind": "normal", "source": "pdf", "language": "auto",
+      "question": "How many marks is each internal assessment class test worth, and when is the first test held?",
+      "expected_answer": "There are two class tests of 20 marks each. The first is held when about 40% of the syllabus is completed (the second after a further 40%), and each lasts one hour.",
+      "expected_location": {"type": "page", "pages": [9, 11, 13, 16, 19, 21, 23]}
+    },
+    {
+      "id": "pdf-04", "kind": "normal", "source": "pdf", "language": "auto",
+      "question": "What group size is allowed for the Mini Project?",
+      "expected_answer": "A group of 3 to 4 students: fewer than three or more than four is not allowed.",
+      "expected_location": {"type": "page", "pages": [34]}
+    },
+    {
+      "id": "pdf-05", "kind": "normal", "source": "pdf", "language": "auto",
+      "question": "How many credits does the Cloud Computing lab carry?",
+      "expected_answer": "The Cloud Computing lab (CSL605) carries 2 credits.",
+      "expected_location": {"type": "page", "pages": [6, 30]}
+    },
+    {
+      "id": "pdf-06", "kind": "normal", "source": "pdf", "language": "auto",
+      "question": "What are the prerequisites for the Internet of Things course (CSDLO6011)?",
+      "expected_answer": "C Programming, Digital Logic and Computer Architecture, Microprocessor, and Computer Networks.",
+      "expected_location": {"type": "page", "pages": [17]}
+    },
+    {
+      "id": "pdf-07", "kind": "normal", "source": "pdf", "language": "auto",
+      "question": "What topics are covered under Adversarial Search in the Artificial Intelligence course?",
+      "expected_answer": "Game playing, Min-Max search and Alpha-Beta pruning.",
+      "expected_location": {"type": "page", "pages": [15]}
+    },
+    {
+      "id": "pdf-08", "kind": "normal", "source": "pdf", "language": "auto",
+      "question": "List the lab courses in the semester with their credits.",
+      "expected_answer": "CSL601 System Programming and Compiler Construction Lab, CSL602 Cryptography and System Security Lab, CSL603 Mobile Computing Lab and CSL604 Artificial Intelligence Lab are 1 credit each. CSL605 Cloud Computing lab is 2 credits and CSM601 Mini Project is 2 credits.",
+      "expected_location": {"type": "page", "pages": [6]}
+    },
+    {
+      "id": "yt-01", "kind": "normal", "source": "youtube", "language": "auto",
+      "question": "How many neurons are in the first layer of the network, and what does each one hold?",
+      "expected_answer": "784 neurons, one for each pixel of the 28 by 28 input image. Each holds the grayscale value of its pixel, a number between 0 (black) and 1 (white).",
+      "expected_location": {"type": "time", "seconds": [228, 292]}
+    },
+    {
+      "id": "yt-02", "kind": "normal", "source": "youtube", "language": "auto",
+      "question": "How many hidden layers does the example network have, and how many neurons are in each?",
+      "expected_answer": "Two hidden layers with 16 neurons each (an arbitrary choice, according to the speaker).",
+      "expected_location": {"type": "time", "seconds": [367]}
+    },
+    {
+      "id": "yt-03", "kind": "normal", "source": "youtube", "language": "auto",
+      "question": "Roughly how many weights and biases does the network have in total?",
+      "expected_answer": "Almost exactly 13,000.",
+      "expected_location": {"type": "time", "seconds": [638, 960]}
+    },
+    {
+      "id": "yt-04", "kind": "normal", "source": "youtube", "language": "auto",
+      "question": "What does the sigmoid function do to the weighted sum?",
+      "expected_answer": "It squishes the real number line into the range between 0 and 1: very negative inputs end up close to 0, very positive inputs close to 1.",
+      "expected_location": {"type": "time", "seconds": [435, 501]}
+    },
+    {
+      "id": "yt-05", "kind": "normal", "source": "youtube", "language": "auto",
+      "question": "What is the bias of a neuron, and what does it do?",
+      "expected_answer": "A number added to the weighted sum before the sigmoid. It sets how high the weighted sum must be before the neuron becomes meaningfully active.",
+      "expected_location": {"type": "time", "seconds": [501, 571]}
+    },
+    {
+      "id": "yt-06", "kind": "normal", "source": "youtube", "language": "auto",
+      "question": "Which activation function do modern networks use instead of the sigmoid, and why?",
+      "expected_answer": "ReLU (rectified linear unit), because it is much easier to train.",
+      "expected_location": {"type": "time", "seconds": [1156, 1226]}
+    },
+    {
+      "id": "art-01", "kind": "normal", "source": "article", "language": "auto",
+      "question": "On what date and at what time (IST) was Chandrayaan-3 launched, and from where?",
+      "expected_answer": "On 14 July 2023 at 14:35 IST, from the Satish Dhawan Space Centre in Sriharikota, Andhra Pradesh.",
+      "expected_location": {"type": "section", "sections": [1, 4]}
+    },
+    {
+      "id": "art-02", "kind": "normal", "source": "article", "language": "auto",
+      "question": "How many corner-cube retroreflectors does the Laser Retroreflector Array on the Vikram lander have, and how much does it weigh?",
+      "expected_answer": "Eight corner-cube retroreflectors, and it is a 20 gram passive optical instrument.",
+      "expected_location": {"type": "section", "sections": [2]}
+    },
+    {
+      "id": "art-03", "kind": "normal", "source": "article", "language": "auto",
+      "question": "How did the lander's attitude correction rate change compared with Chandrayaan-2?",
+      "expected_answer": "It was increased from 10 degrees per second on Chandrayaan-2 to 25 degrees per second on Chandrayaan-3.",
+      "expected_location": {"type": "section", "sections": [3]}
+    },
+    {
+      "id": "art-04", "kind": "normal", "source": "article", "language": "auto",
+      "question": "What did the LIBS instrument on the Pragyan rover confirm near the lunar south pole?",
+      "expected_answer": "The presence of sulfur, through the first-ever in-situ measurements there.",
+      "expected_location": {"type": "section", "sections": [8]}
+    },
+    {
+      "id": "art-05", "kind": "normal", "source": "article", "language": "auto",
+      "question": "How high did the Vikram lander rise during its hop experiment, and how far did it move sideways?",
+      "expected_answer": "It rose about 40 cm and moved about 50 cm laterally.",
+      "expected_location": {"type": "section", "sections": [5, 9]}
+    },
+    {
+      "id": "art-06", "kind": "normal", "source": "article", "language": "auto",
+      "question": "How many concurrent viewers did the landing live stream on ISRO's YouTube channel have?",
+      "expected_answer": "Eight million concurrent viewers, the highest in YouTube's history for a live video.",
+      "expected_location": {"type": "section", "sections": [10]}
+    },
+    {
+      "id": "pdf-09", "kind": "multilingual", "source": "pdf", "language": "auto",
+      "question": "यह पाठ्यक्रम किस शैक्षणिक वर्ष से लागू होगा?",
+      "expected_answer": "It is implemented from academic year 2021-2022.",
+      "expected_location": {"type": "page", "pages": [2, 6, 7]}
+    },
+    {
+      "id": "pdf-10", "kind": "multilingual", "source": "pdf", "language": "auto",
+      "question": "Is syllabus mein kitne semesters hain?",
+      "expected_answer": "8 semesters.",
+      "expected_location": {"type": "page", "pages": [2]}
+    },
+    {
+      "id": "yt-07", "kind": "multilingual", "source": "youtube", "language": "auto",
+      "question": "Is video mein last layer mein kitne neurons hain aur woh kya represent karte hain?",
+      "expected_answer": "10 neurons, one for each digit from 0 to 9. The activation of each shows how much the network thinks the image matches that digit.",
+      "expected_location": {"type": "time", "seconds": [292]}
+    },
+    {
+      "id": "art-07", "kind": "multilingual", "source": "article", "language": "auto",
+      "question": "चंद्रयान-3 का विक्रम लैंडर चाँद की सतह पर किस तारीख को उतरा?",
+      "expected_answer": "On 23 August 2023, near the lunar south pole.",
+      "expected_location": {"type": "section", "sections": [1, 5]}
+    },
+    {
+      "id": "art-08", "kind": "multilingual", "source": "article", "language": "auto",
+      "question": "Pragyan rover ka weight kitna hai aur usme kitne wheels hain?",
+      "expected_answer": "The rover weighs 26 kilograms and has six wheels.",
+      "expected_location": {"type": "section", "sections": [3]}
+    },
+    {
+      "id": "pdf-11", "kind": "not_in_source", "source": "pdf", "language": "auto",
+      "question": "What is the fee structure for this course?",
+      "expected_answer": "REFUSE. Fees are never mentioned in the document.",
+      "expected_location": null
+    },
+    {
+      "id": "pdf-12", "kind": "not_in_source", "source": "pdf", "language": "auto",
+      "question": "What is the placement percentage of Computer Engineering graduates?",
+      "expected_answer": "REFUSE. Placements are never mentioned in the document.",
+      "expected_location": null
+    },
+    {
+      "id": "yt-08", "kind": "not_in_source", "source": "youtube", "language": "auto",
+      "question": "What accuracy does the trained network reach on the MNIST test data?",
+      "expected_answer": "REFUSE. This video only covers the structure of the network; accuracy is not stated.",
+      "expected_location": null
+    },
+    {
+      "id": "art-09", "kind": "not_in_source", "source": "article", "language": "auto",
+      "question": "What was the total mass of the launch vehicle at liftoff?",
+      "expected_answer": "REFUSE. The article does not give the launch vehicle's liftoff mass.",
+      "expected_location": null
+    },
+    {
+      "id": "art-10", "kind": "not_in_source", "source": "article", "language": "auto",
+      "question": "How many ISRO engineers worked on Chandrayaan-3?",
+      "expected_answer": "REFUSE. The article does not say how many engineers worked on the mission.",
+      "expected_location": null
+    }
+  ]
+}

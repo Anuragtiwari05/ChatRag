@@ -16,3 +16,6 @@ data/*.pdf
 frontend/node_modules/
 frontend/.next/
 frontend/out/
+
+# Separate vector store used by evaluate_auto.py, so it never touches the one the app uses
+chroma_eval/

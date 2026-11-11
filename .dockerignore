@@ -23,3 +23,5 @@ results_*.json
 
 # Only used by the README
 docs/
+
+chroma_eval/

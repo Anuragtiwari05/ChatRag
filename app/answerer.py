@@ -29,7 +29,7 @@ from typing import Any, Callable
 from google import genai
 from google.genai import errors, types
 
-from app.config import GEMINI_API_KEY, CHAT_MODEL, GEMINI_TIMEOUT_SECONDS
+from app.config import GEMINI_API_KEY, CHAT_MODEL, GEMINI_TIMEOUT_SECONDS, TOP_K
 from app.i18n import noun, refusal_text, reply_language, unverified_answer
 from app.language import rewrite_for_search
 from app.locations import (
@@ -138,8 +138,18 @@ def refused(answer: str) -> dict[str, Any]:
     return {"answer": answer, "sources": [], "rejected": True}
 
 
-def prepare_answer(question: str, source: str, language: str) -> Prepared | dict[str, Any]:
+def prepare_answer(
+    question: str,
+    source: str,
+    language: str,
+    use_rerank: bool = True,
+    use_guardrails: bool = True,
+) -> Prepared | dict[str, Any]:
     """
+    use_rerank and use_guardrails exist only so evaluate_auto.py can measure what each one
+    adds. The app always uses the defaults (both on). With use_guardrails off, the input check
+    and the distance threshold are skipped; the output check is skipped in finish_answer.
+
     Steps 1 to 4 of the flow. Returns a refusal dict when nothing should be generated
     (blocked question, or nothing relevant in the source), otherwise a Prepared.
     Runs inside the caller's Langfuse span.
@@ -148,7 +158,7 @@ def prepare_answer(question: str, source: str, language: str) -> Prepared | dict
 
     # Defence 0: input guardrail. Runs before anything else,
     # so a blocked question costs no embedding, rerank or LLM call.
-    check = check_input(question, reply_lang)
+    check = check_input(question, reply_lang) if use_guardrails else {"allowed": True}
     if not check["allowed"]:
         langfuse.update_current_span(
             metadata={"status": "blocked", "reason": check["reason"], "source": source}
@@ -159,11 +169,13 @@ def prepare_answer(question: str, source: str, language: str) -> Prepared | dict
     info = get_source_info(source)
     doc_lang = info["language"] if info else "english"
     search_question = rewrite_for_search(question, doc_lang)
-    hits = retrieve(search_question, source=source)
+    hits = retrieve(search_question, source=source, use_rerank=use_rerank)
+    if not use_rerank:
+        hits = hits[:TOP_K]   # vector search only: the same number of chunks reach the model
 
     # Defence 1: drop anything too far away to be relevant.
     # This runs before any LLM call, so a bad question costs nothing.
-    relevant = [h for h in hits if h["distance"] < DISTANCE_THRESHOLD]
+    relevant = [h for h in hits if h["distance"] < DISTANCE_THRESHOLD] if use_guardrails else hits
 
     langfuse.update_current_span(metadata={
         "source": source, "language": language, "reply_language": reply_lang,
@@ -227,8 +239,11 @@ def record_groundedness(out: dict[str, Any]) -> None:
         )
 
 
-def finish_answer(prep: Prepared, raw_text: str) -> dict[str, Any]:
+def finish_answer(prep: Prepared, raw_text: str, use_guardrails: bool = True) -> dict[str, Any]:
     """
+    (use_guardrails=False is for evaluate_auto.py only: it skips the output check and reports
+    the model's own citations unchecked.)
+
     The last steps, run on the COMPLETE text (so it works the same after a stream):
     split off the citations, run the output guardrail, return the final result.
     Returns {"answer", "sources": [{"location"}], "rejected"}.
@@ -240,6 +255,13 @@ def finish_answer(prep: Prepared, raw_text: str) -> dict[str, Any]:
     if not_found or not answer:
         langfuse.update_current_span(metadata={"status": "model_refused", "source": prep.source})
         return refused(answer or refusal_text(prep.source, prep.reply_lang))
+
+    if not use_guardrails:
+        return {
+            "answer": answer,
+            "sources": [{"location": loc} for loc in cited],
+            "rejected": False,
+        }
 
     # Defence 3: output guardrail. A second Gemini call checks
     # that the answer is actually backed by the retrieved chunks.
@@ -323,17 +345,23 @@ def generate_with_retry(prompt: str, attempts: int = 3) -> Any:
 
 # This is the top level step. Everything it calls appears nested inside it.
 @observe(name="answer-question")
-def answer_question(question: str, source: str = "pdf", language: str = "auto") -> dict[str, Any]:
+def answer_question(
+    question: str,
+    source: str = "pdf",
+    language: str = "auto",
+    use_rerank: bool = True,
+    use_guardrails: bool = True,
+) -> dict[str, Any]:
     """
     Full question-to-answer flow, searching only the given source
     ("pdf", "youtube" or "article").
     Returns {"answer": str, "sources": list[{"location": str}], "rejected": bool}.
     """
-    prep = prepare_answer(question, source, language)
+    prep = prepare_answer(question, source, language, use_rerank, use_guardrails)
     if isinstance(prep, dict):
         return prep
     response = generate_with_retry(prep.prompt)
-    return finish_answer(prep, response.text or "")
+    return finish_answer(prep, response.text or "", use_guardrails)
 
 
 # ======================= Generating: piece by piece =======================

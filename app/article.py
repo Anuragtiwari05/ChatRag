@@ -234,8 +234,16 @@ def ingest_article(url: str, language: str = "auto") -> Ingested:
     if "://" not in url:
         url = "https://" + url
     check_public_url(url)
+    return build_article(fetch_html(url), url, language)
 
-    markdown, page_title, site = read_article(fetch_html(url), url)
+
+def build_article(html: bytes, url: str, language: str = "auto") -> Ingested:
+    """
+    Everything after the download: extract the text, split it into sections, summarize,
+    chunk. Separate from ingest_article so the evaluation can run the exact same steps on a
+    saved copy of a page, which does not change from one run to the next.
+    """
+    markdown, page_title, site = read_article(html, url)
     sections = split_sections(markdown)
     if not sections:
         raise IngestError(UNREADABLE)

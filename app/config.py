@@ -83,7 +83,10 @@ TOP_K = 5         # how many survive reranking and reach the LLM
 
 # ---- Where Chroma keeps its data ----
 
-CHROMA_PATH = "./chroma_db"      # folder on disk, created automatically on first run
+import os as _os
+# The folder is created automatically on first run. CHROMA_PATH is only set by evaluate_auto.py,
+# so an evaluation never reads or overwrites the documents you loaded in the app.
+CHROMA_PATH = _os.getenv("CHROMA_PATH", "./chroma_db")
 
 # One collection per source, so loading a video never wipes the PDF.
 SOURCES = ("pdf", "youtube", "article")

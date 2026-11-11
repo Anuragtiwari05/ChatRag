@@ -126,11 +126,50 @@ Multilingual run (`python -m tests.run_multilingual`, 5 Hindi and 5 Hinglish que
 
 These checks confirm that each reply arrives as a stream, is in the right script (Devanagari for Hindi, Roman letters for Hinglish), has citations, and that out-of-scope questions are refused in Hindi or Hinglish. The expected answers are printed beside each reply for you to read.
 
-Results for the current code:
+### Automated evaluation (in progress)
 
-| Run | Date | Score | Average time | Notes |
-| --- | --- | --- | --- | --- |
-| _to fill in_ | | | | |
+`evaluate_auto.py` runs 30 questions through the real pipeline and scores every answer with a Gemini judge, with no hand grading. The questions are in `tests/eval_set.json`: 20 normal questions, 5 in Hindi or Hinglish, and 5 whose answer is not in the source (the system should refuse). They cover one PDF, one YouTube video and one Wikipedia article, kept in `tests/fixtures/`.
+
+The evaluation can switch reranking and the guardrails on or off, without changing how the app runs:
+
+- **`baseline`**: vector search only. The 5 closest chunks go straight to the model.
+- **`full`**: reranking plus every guardrail. This is how the app really runs.
+- **`with-rerank`**: reranking without guardrails. It is built, but not being run for now.
+
+What is measured:
+
+- **Correct, partly correct, wrong**: whether the answer matches a reference answer written from the source, judged on the questions the source can answer.
+- **Faithful answers**: of the answers given, the share where every claim is backed by the chunks the model was shown.
+- **Citation accuracy**: the share of answerable questions where at least one citation points to the right page, section or moment in the video.
+- **Refusal accuracy**: the share of not-in-source questions that were correctly refused.
+- **Average response time**: seconds per question for the pipeline, without the judge.
+
+Status: **the runs are paused** because the free Gemini plan's daily embedding limit was used up. They resume when it resets. Results so far:
+
+| Metric | `baseline`: 21 of 30 questions completed | `full` |
+| --- | --- | --- |
+| Correct answers | 20 of 21 | in progress |
+| Partly correct | 0 of 21 | in progress |
+| Wrong answers | 1 of 21 | in progress |
+| Faithful answers | 20 of 20 answers given | in progress |
+| Citation accuracy | 20 of 21 | in progress |
+| Refusal accuracy | not run yet (0 of 5 questions) | in progress |
+| Average response time | 5.3 s | in progress |
+
+The 21 completed baseline questions are the 20 normal questions and 1 of the 5 Hindi or Hinglish questions. The 9 not run yet are 4 Hindi or Hinglish questions and the 5 not-in-source questions. The baseline run date is 2026-11-11, and nothing errored.
+
+What this shows so far: on the questions that were run, the vector-search-only baseline answered 20 of 21 correctly, and the one miss was a refusal of a question the document does answer (the passing mark, 40%, on page 2). There are no `full` results yet and no refusal results for either run, so nothing can be said yet about what reranking or guardrails add.
+
+Limits to keep in mind: the judge is a different Gemini model from the one that writes the answers, but not a bigger one (the larger ones allow only about 20 requests a day on the free plan), and an LLM judge can be wrong. With 30 questions, one question is worth about 3 percentage points.
+
+```bash
+python evaluate_auto.py --setup                     # once: load the three test sources into ./chroma_eval
+python evaluate_auto.py --config baseline --resume  # continue from where it stopped
+python evaluate_auto.py --config full --resume
+python evaluate_auto.py --compare auto-baseline auto-full
+```
+
+Results are saved after every question in `results_auto-<config>.json`. The evaluation uses its own store (`chroma_eval/`, not committed), so it never touches the documents loaded in the app.
 
 ## Run locally
 
